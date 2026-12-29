@@ -59,25 +59,28 @@ SCEN = {'各走各的': {}, '跟隨10秒3.5倍': dict(beta=2.5, last=10), '跟�
         '附近受驚': dict(shock=.3), '地點活躍60秒': dict(patch=60), '地點活躍300秒': dict(patch=300)}
 
 
-def simulate(rng, T=10800, N=26, up=.015, down=.12, box=34., reach=5., beta=0., last=10, shock=0., patch=0):
+def simulate(rng, T=10800, N=26, up=.015, down=.12, box=34., reach=5., beta=0., last=10, shock=0., patch=0, flee=False, tau=0):
     p = rng.random((N, 2)) * box; v = np.zeros((N, 2)); s = np.zeros(N, bool); on = np.full((N, N), -999)
-    e = np.zeros((N, 2)); alarm = np.zeros(N); heat = rng.normal(0, 1, (4, 4)); out = np.empty((T, N, 2), np.float32); base = up
+    e = np.zeros((N, 2)); src = np.zeros((N, 2)); alarm = np.zeros(N); heat = rng.normal(0, 1, (4, 4)); out = np.empty((T, N, 2), np.float32); base = up
     for t in range(T):
         out[t] = p + e; e = .985 * e + rng.normal(0, .06, (N, 2))
         r = np.full(N, base * (1 - shock))
         if beta:
-            x = (t - on <= last).any(0); r *= 1 + beta * x
+            x = np.exp(-(t - on.max(0)) / tau) if tau else (t - on <= last).any(0); r *= 1 + beta * x    # tau：影響隨時間遞減
             base *= 1 + .002 * (1 - r[~s].mean() / up) if (~s).any() else 1    # 維持總起步率
         if patch:
             a = np.exp(-1 / patch); heat = a * heat + (1 - a * a) ** .5 * rng.normal(0, 1, (4, 4))
             g = np.minimum((p / box * 4).astype(int), 3); r *= np.exp(.9 * heat[g[:, 0], g[:, 1]] - .4)
         if shock:
-            if rng.random() < shock * up * N / 1.5: alarm[((p - p[rng.integers(N)]) ** 2).sum(1) < reach ** 2] = t + 3
+            if rng.random() < shock * up * N / 1.5:
+                c = p[rng.integers(N)]; hit = ((p - c) ** 2).sum(1) < reach ** 2; alarm[hit] = t + 3; src[hit] = c
             r += .25 * (alarm > t)
         go = ~s & (rng.random(N) < r); halt = s & (rng.random(N) < down)
         for i in np.flatnonzero(go):
             w = ((p - p[i]) ** 2).sum(1) < reach ** 2; w[i] = False; on[i] = np.where(w, t, on[i])
             a = rng.uniform(0, 6.283); v[i] = rng.lognormal(-.2, .4) * np.array([np.cos(a), np.sin(a)])
+            if flee and alarm[i] > t:                    # 背向驚擾來源快跑
+                q = p[i] - src[i]; v[i] = 2.5 * (q / np.linalg.norm(q) if q.any() else v[i])
         s = (s | go) & ~halt; p = p + v * s[:, None]
         o = (p < 0) | (p > box); v[o] *= -1; p = np.clip(p, 0, box)
     return out[:, rng.permutation(N)[:18]]
