@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>數位狒狒群</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e3bd6b,#2c2433);--ink:light-dark(#2a1a10,#f6e6c8);--soil:light-dark(#d2a552,#382d3d);--panel:light-dark(#fbf0d6,#1f1926);--hot:light-dark(#b3261e,#ff8a70);--mid:light-dark(#8a6430,#a98f86)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.1;margin:0;font-weight:800}
+h2{font-size:clamp(23px,3vw,31px);line-height:1.25;margin:0 0 12px;font-weight:800}
+p{margin:0 0 14px;max-width:44em}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;padding-bottom:16px}header p{margin:0;flex:1 1 300px}
+#field{display:block;width:100%;height:clamp(330px,54vh,600px);touch-action:manipulation;cursor:crosshair}
+#panel{background:var(--panel)}
+#now{display:flex;flex-wrap:wrap;gap:4px 40px;margin-bottom:14px}#now div{font-size:15px}
+#now b{font-size:32px;line-height:1.2;font-weight:800;display:block;font-variant-numeric:tabular-nums}#now .hot b{color:var(--hot)}
+#ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px 32px;align-items:end}
+label{display:block;font-weight:500}label output{float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 16px/1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:transparent;color:inherit;border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;margin-bottom:6px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 56px}
+.bar{margin-bottom:16px}.bar div{display:flex;justify-content:space-between;gap:12px;font-weight:500}
+.bar i{display:block;height:20px;background:var(--mid);min-width:2px}.bar.real i{background:var(--hot)}
+.note{font-size:14px}
+.sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px 48px;margin:22px 0 26px}
+.sets h3{font-size:18px;margin:0 0 4px;line-height:1.35}.sets p{font-size:15px;margin:0 0 8px;min-height:3.3em}
+.sets ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.sets li{display:grid;grid-template-rows:150px auto}.sets li>span{display:flex;flex-direction:column;justify-content:flex-end;font-size:15px;font-weight:500}
+.sets i{display:block;background:var(--mid);min-height:2px}.sets .real i{background:var(--hot)}.sets em{font-style:normal;border-top:2px solid var(--ink);padding-top:4px}
+</style></head><body>
+<header class="band"><h1>數位狒狒群</h1><p>每隻狒狒自己決定何時休息、移動、進食或社交。點一下地面，附近的會受驚；紅線代表誰帶動了誰。</p></header>
+<canvas id="field" role="img" aria-label="空拍視角的虛擬狒狒群"></canvas>
+<section class="band" id="panel"><div class="in">
+<div id="now"><div><b id="nMove">0</b>正在移動</div><div class="hot"><b id="nFollow">0%</b>最近一分鐘由同伴帶動的起步</div><div><b id="nStart">0</b>最近一分鐘的起步次數</div></div>
+<fieldset><legend>場景（活躍度取自真實影片）</legend><div class="row" id="scenes"></div></fieldset>
+<div id="ctl">
+<label for="follow">跟隨強度 <output id="oFollow"></output><input id="follow" type="range" min="0" max="8" step="0.5"></label>
+<label for="count">狒狒數量 <output id="oCount"></output><input id="count" type="range" min="10" max="120" step="5"></label>
+<div class="row"><button id="pause">暫停</button><button id="fast" aria-pressed="false">4 倍速</button><button id="shock">嚇牠們一跳</button><button id="reset">重新開始</button></div>
+</div></div></section>
+<section class="band"><div class="in"><h2>野外的狒狒會在幾秒內一起起步</h2>
+<p>同伴起步後，5 公尺內的狒狒比條件相近的其他狒狒更常跟著起步。下圖是多出的百分點，橫軸是距離同伴起步的秒數。</p>
+<div class="sets"><div class="real"><h3>野外狒狒</h3><p>10 天的 GPS 紀錄，每天 16～20 隻</p><ol><li><span>1.8<i style="height:54px"></i></span><em>1–5</em></li><li><span>0.3<i style="height:9px"></i></span><em>6–10</em></li><li><span>−0.5<i style="height:0px"></i></span><em>11–15</em></li><li><span>−0.3<i style="height:0px"></i></span><em>16–20</em></li></ol></div><div class=""><h3>模擬：目前的規則</h3><p>影響 5 秒，起步率變 2 倍；本頁的預設值</p><ol><li><span>2.2<i style="height:66px"></i></span><em>1–5</em></li><li><span>−0.1<i style="height:0px"></i></span><em>6–10</em></li><li><span>−0.5<i style="height:0px"></i></span><em>11–15</em></li><li><span>−0.3<i style="height:0px"></i></span><em>16–20</em></li></ol></div><div class=""><h3>模擬：先前的規則</h3><p>影響 10 秒，起步率變 3.5 倍；跟得太久也太強</p><ol><li><span>4.0<i style="height:120px"></i></span><em>1–5</em></li><li><span>3.1<i style="height:93px"></i></span><em>6–10</em></li><li><span>−0.1<i style="height:0px"></i></span><em>11–15</em></li><li><span>0.2<i style="height:6px"></i></span><em>16–20</em></li></ol></div></div>
+<div class="cols"><div><h2>怎麼得到這些規則</h2><p>休息、移動、進食、社交之間的轉換速度與移動速度，來自 17 段狒狒空拍影片的標註。</p><p>跟隨的長度與強度來自野外 GPS：讓模擬的狒狒接受同一套檢驗，從六種設定中選出最接近的一種，再用另外 4 天核對，結果大致相符。</p></div>
+<div><h2>還不能確定的事</h2><p>影響時間是約略值，3 到 8 秒都說得通。10 公尺內較大範圍的同步，目前的規則還無法完整重現。</p><p>一起起步不等於模仿，也可能是附近同時受到驚擾。在圈養豬隻的影片中沒有找到同樣的現象，所以還不能說這是動物的通則。</p><p>畫面上的狒狒比野外更密集，因此影響範圍縮為 3 個體長。方向、間距與受驚反應是為了畫面而設定的。</p></div></div>
+<p class="note">資料：BaboonLand（CC0），肯亞狒狒空拍影片；Movebank 野外狒狒 GPS（CC0，Crofoot 等，doi:10.5441/001/1.kn0816jn）。本頁的動物全是模擬，不是影片重播。</p></div></section>
+<script>
+// 數位狒狒群的規則。狀態轉換來自影片標註（model.py），跟隨來自野外 GPS。每 0.2 秒更新一次，距離單位是體長。
+const STATES = ['休息', '移動', '進食', '社交'];
+const REL = [1, 0, 2.06, .49];                       // 各狀態的起步率（相對於休息）
+const OTHER = [[0, 0, .0020, .0042], null, [.0344, 0, 0, .0012], [.0178, 0, .0001, 0]];
+const STOP_TO = [.831, 0, .070, .099];
+const SPEEDS = [.15, .34, .5, .64, .79, .98, 1.2, 1.5, 2.04, 3.55];
+const DT = .2, NEAR = 3, LAST = 5;     // 影響範圍（體長）與持續時間（秒）；持續時間依野外 GPS 調整（wild_fit.py）
+
+class Herd {
+  constructor(n, w, h, scene, follow, rand = Math.random) {
+    Object.assign(this, { w, h, rand, follow, t: 0, share: .25, links: [], starts: [] });
+    this.setScene(scene);
+    this.dir = rand() * 6.283;
+    this.all = [];
+    this.resize(n);
+  }
+  gauss() { return Math.sqrt(-2 * Math.log(1 - this.rand())) * Math.cos(6.283 * this.rand()); }
+  setScene(s) { this.up = s.up; this.down = s.down; }
+  resize(n) {
+    if (!this.all.length) {
+      const k = Math.max(3, Math.round(n / 7));
+      this.spots = Array.from({ length: k }, () => [this.rand() * this.w, this.rand() * this.h]);
+    }
+    while (this.all.length < n) {
+      const c = this.spots[Math.floor(this.rand() * this.spots.length)];
+      const u = this.rand(), moving = this.up / (this.up + this.down);
+      const b = { x: c[0] + this.gauss() * 2, y: c[1] + this.gauss() * 2, a: this.rand() * 6.283, v: 0,
+        s: u < moving ? 1 : u < moving + .06 ? 2 : u < moving + .22 ? 3 : 0, on: -99, alarm: 0, size: .8 + this.rand() * .4, by: null };
+      if (b.s === 1) this.head(b);
+      this.wrap(b); this.all.push(b);
+    }
+    this.all.length = n;
+    this.links = this.links.filter(l => this.all.includes(l.from) && this.all.includes(l.to));
+  }
+  head(b) {
+    b.v = SPEEDS[Math.floor(this.rand() * 10)];
+    b.a = this.rand() < .55 ? this.dir + this.gauss() * .6 : this.rand() * 6.283;
+  }
+  wrap(b) {
+    const m = 1.2, W = this.w + 2 * m, H = this.h + 2 * m;
+    b.x = ((b.x + m) % W + W) % W - m; b.y = ((b.y + m) % H + H) % H - m;
+  }
+  start(b, cause) {
+    b.s = 1; this.head(b); b.on = this.t; b.by = cause;
+    this.starts.push({ t: this.t, follow: !!cause });
+    if (cause) this.links.push({ from: cause, to: b, t: this.t });
+    // 記下起步當下誰在附近；0.4～5 秒內牠們比較容易跟著動
+    b.audience = new Set(this.all.filter(o => o !== b && Math.hypot(o.x - b.x, o.y - b.y) < NEAR));
+  }
+  startle(x, y, r = 4) {
+    for (const b of this.all) if (Math.hypot(b.x - x, b.y - y) < r) b.alarm = this.t + 3;
+  }
+  separate() {                                       // 只為了畫面不重疊，不影響起步規則
+    const A = this.all;
+    for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) {
+      const dx = A[i].x - A[j].x, dy = A[i].y - A[j].y, d = Math.hypot(dx, dy) || .01;
+      if (d < 1) { const k = (1 - d) * .12 / d; A[i].x += dx * k; A[i].y += dy * k; A[j].x -= dx * k; A[j].y -= dy * k; }
+    }
+  }
+  step() {
+    this.t += DT;
+    this.dir += this.gauss() * .02;
+    const leaders = this.all.filter(b => this.t - b.on > .39 && this.t - b.on < LAST + .01 && b.audience);
+    const base = this.up / (1 + this.follow * this.share);
+    let idle = 0, exposed = 0;
+    const go = [];
+    for (const b of this.all) {
+      if (b.s === 1) {
+        if (this.rand() < this.down * DT) {
+          let u = this.rand(); b.s = u < STOP_TO[0] ? 0 : u < STOP_TO[0] + STOP_TO[2] ? 2 : 3; b.v = 0;
+        }
+        continue;
+      }
+      const seen = leaders.filter(l => l.audience.has(b));
+      idle++; if (seen.length) exposed++;
+      const own = base * REL[b.s], extra = seen.length ? own * this.follow : 0, fear = b.alarm > this.t ? .25 : 0;
+      const u = this.rand() / DT;
+      if (u < own + extra + fear) {
+        // 只有落在「多出來的機率」裡的起步，才算由同伴引起
+        go.push([b, u >= own && u < own + extra ? seen[Math.floor(this.rand() * seen.length)] : null]);
+      } else {
+        let v = this.rand(), c = 0;
+        for (const k of [0, 2, 3]) { const r = OTHER[b.s][k] * DT; if (v >= c && v < c + r) { b.s = k; break; } c += r; }
+      }
+    }
+    go.forEach(([b, by]) => this.start(b, by));
+    if (idle) this.share += (exposed / idle - this.share) * .01;
+    for (const b of this.all) if (b.s === 1) { b.x += Math.cos(b.a) * b.v * DT; b.y += Math.sin(b.a) * b.v * DT; }
+    this.separate(); this.all.forEach(b => this.wrap(b));
+
+    this.links = this.links.filter(l => this.t - l.t < 5);
+    while (this.starts.length && this.t - this.starts[0].t > 60) this.starts.shift();
+  }
+}
+if (typeof module !== 'undefined') module.exports = { Herd, STATES };
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('field'),g=cv.getContext('2d');
+const SCENES=[['打盹',{up:.0055,down:.15}],['閒晃',{up:.025,down:.2}],['陸續出發',{up:.055,down:.065}],['遷徙',{up:.19,down:.021}]];
+const start0={scene:1,follow:1,count:60};
+let st={...start0};try{const s=JSON.parse(localStorage.getItem('herd-wild'));if(s&&SCENES[s.scene]&&s.follow>=0&&s.follow<=8&&s.count>=10&&s.count<=120)st=s}catch{}
+let W=0,H=0,px=20,herd,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,fast=false,last=0,acc=0,ripple=[],tufts=[],C={};
+const css=n=>{const e=document.createElement('i');e.style.color=`var(${n})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+function colours(){C={bg:css('--bg'),soil:css('--soil'),ink:css('--ink'),hot:css('--hot')};C.night=matchMedia('(prefers-color-scheme:dark)').matches;const t=document.documentElement.dataset.theme;if(t)C.night=t==='dark';
+C.fur=C.night?['#a08c62','#8f7b54','#b39d70']:['#77663d','#86744a','#695933'];C.crest=C.night?'#c4b083':'#9c8957';C.limb=C.night?'#6d5c40':'#4d4024';C.rump=C.night?'#c08a80':'#a8685c';C.face=C.night?'#3a2e28':'#2b211b';C.shade=C.night?'rgba(0,0,0,.3)':'rgba(70,40,10,.25)'}
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=r.width*d;cv.height=r.height*d;g.setTransform(d,0,0,d,0,0);W=r.width;H=r.height;px=Math.max(19,Math.sqrt(W*H/480));
+if(!herd)make();else{const ox=herd.w,oy=herd.h;herd.w=W/px;herd.h=H/px;herd.all.forEach(b=>{b.x*=herd.w/ox;b.y*=herd.h/oy;b.px=b.x;b.py=b.y})}
+tufts=Array.from({length:Math.round(W*H/5200)},(_,i)=>{const r=n=>{const x=Math.sin((i+1)*n)*43758.5;return x-Math.floor(x)};return[r(12.9)*W,r(78.2)*H,.5+r(37.7),r(5.3)]});draw(1)}
+function make(){herd=new Herd(st.count,W/px,H/px,SCENES[st.scene][1],st.follow);herd.all.forEach(keep)}
+const keep=b=>{b.px=b.x;b.py=b.y;b.pa=b.a};
+function tick(){herd.all.forEach(keep);herd.step()}
+function pos(b,k){return Math.abs(b.x-b.px)+Math.abs(b.y-b.py)>3?[b.x,b.y]:[b.px+(b.x-b.px)*k,b.py+(b.y-b.py)*k]}
+function ell(x,y,a,b,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()}
+function baboon(b,i,k){
+ const[x,y]=pos(b,k),mv=b.s===1,ph=(herd.t+k*.2)*(4+b.v*4)+i,sw=mv?Math.sin(ph)*.12:0,fur=C.fur[i%3],mane=C.fur[(i+1)%3],s=px*b.size*1.05;
+ g.save();g.translate(x*px,y*px);g.scale(s,s);
+ g.save();g.translate(.1,.15);g.rotate(b.a);ell(0,0,.5,.22,C.shade);g.restore();
+ g.rotate(b.a);g.lineCap='round';g.lineJoin='round';
+ // 尾巴：先抬起再垂下的折角
+ g.strokeStyle=fur;g.lineWidth=.075;g.beginPath();g.moveTo(-.38,0);g.lineTo(-.6,.05+sw*.4);g.lineTo(-.82,-.1+sw);g.stroke();
+ // 四肢
+ g.strokeStyle=C.limb;g.lineWidth=.12;g.beginPath();
+ for(const[a,c,q]of[[.2,.17,1],[.2,-.17,-1],[-.27,.14,-1],[-.27,-.14,1]]){const o=mv?sw*q*1.6:b.s?0:a>0?.12:.14;g.moveTo(a,c*.7);g.lineTo(a+o,c*(b.s||a>0?1.7:2.1));if(a>0)g.lineTo(a+o+.12,c*1.55)}g.stroke();
+ // 臀、腰、披肩
+ ell(-.24,0,.2,.19,fur);ell(-.05,0,.26,.16,fur);ell(-.41,0,.05,.09,C.rump);
+ ell(.16,0,.24,.27,mane);ell(.2,0,.15,.18,C.crest);
+ const bob=b.s===2?.05+Math.sin(herd.t*3+i)*.04:0,turn=b.s===3?.5*Math.sin(herd.t*.8+i):b.s===2?.2*Math.sin(herd.t+i):0;
+ g.translate(.36+bob,0);g.rotate(turn);
+ ell(.02,.13,.05,.05,C.limb);ell(.02,-.13,.05,.05,C.limb);ell(.05,0,.14,.13,fur);
+ g.fillStyle=C.face;g.beginPath();g.moveTo(.1,-.075);g.lineTo(.31,-.05);g.quadraticCurveTo(.36,0,.31,.05);g.lineTo(.1,.075);g.fill();
+ g.restore();
+ if(b.alarm>herd.t){g.strokeStyle=C.ink;g.lineWidth=2;g.beginPath();g.arc(x*px,y*px,px*.8,0,7);g.stroke()}
+}
+function draw(k){
+ g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+ g.fillStyle=C.soil;for(const[x,y,r]of[[.16,.3,.26],[.7,.74,.34],[.88,.12,.18]]){g.beginPath();g.ellipse(W*x,H*y,W*r,H*r*.62,.3,0,7);g.fill()}
+ g.strokeStyle=C.night?'#6b5a55':'#a97c30';g.lineWidth=1.6;g.beginPath();for(const[x,y,s,a]of tufts)for(const q of[-.5,0,.5]){g.moveTo(x,y);g.lineTo(x+(q+a*.3)*9*s,y-8*s)}g.stroke();
+ herd.links.forEach(l=>{const a=pos(l.from,k),b=pos(l.to,k);if(Math.hypot(a[0]-b[0],a[1]-b[1])>7)return;g.globalAlpha=Math.max(0,1-(herd.t-l.t)/5);g.strokeStyle=C.hot;g.lineWidth=3;const mx=(a[0]+b[0])/2+(b[1]-a[1])*.2,my=(a[1]+b[1])/2-(b[0]-a[0])*.2;g.beginPath();g.moveTo(a[0]*px,a[1]*px);g.quadraticCurveTo(mx*px,my*px,b[0]*px,b[1]*px);g.stroke();g.fillStyle=C.hot;g.beginPath();g.arc(b[0]*px,b[1]*px,px*.62,0,7);g.globalAlpha*=.35;g.fill();g.globalAlpha=1});
+ herd.all.forEach((b,i)=>baboon(b,i,k));
+ ripple=ripple.filter(r=>herd.t-r.t<1.2&&herd.t>=r.t);ripple.forEach(r=>{g.globalAlpha=1-(herd.t-r.t)/1.2;g.strokeStyle=C.ink;g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,px*4*Math.min(1,.2+(herd.t-r.t)),0,7);g.stroke();g.globalAlpha=1})
+}
+function read(){const s=herd.starts;$('nMove').textContent=herd.all.filter(b=>b.s===1).length;$('nStart').textContent=s.length;$('nFollow').textContent=s.length?Math.round(s.filter(x=>x.follow).length/s.length*100)+'%':'－'}
+function loop(now){const d=Math.min(.1,(now-last)/1000);last=now;if(run){acc+=d*(fast?4:1);while(acc>=.2){tick();acc-=.2}draw(acc/.2);read()}requestAnimationFrame(loop)}
+function ui(){$('follow').value=st.follow;$('oFollow').textContent=st.follow?`起步率變 ${st.follow+1} 倍`:'不跟隨';$('count').value=st.count;$('oCount').textContent=st.count+' 隻';
+[...$('scenes').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===st.scene));$('pause').textContent=run?'暫停':'播放';$('fast').setAttribute('aria-pressed',fast);try{localStorage.setItem('herd-wild',JSON.stringify(st))}catch{}}
+$('scenes').innerHTML=SCENES.map(s=>`<button>${s[0]}</button>`).join('');
+[...$('scenes').children].forEach((b,i)=>b.onclick=()=>{st.scene=i;herd.setScene(SCENES[i][1]);ui()});
+$('follow').oninput=e=>{st.follow=+e.target.value;herd.follow=st.follow;ui()};
+$('count').oninput=e=>{st.count=+e.target.value;herd.resize(st.count);herd.all.forEach(b=>b.px===undefined&&keep(b));if(!run)draw(1);ui()};
+$('pause').onclick=()=>{run=!run;ui()};$('fast').onclick=()=>{fast=!fast;ui()};
+function scare(x,y){herd.startle(x/px,y/px);ripple.push({x,y,t:herd.t});if(!run){run=true;ui()}}
+cv.onclick=e=>{const r=cv.getBoundingClientRect();scare(e.clientX-r.left,e.clientY-r.top)};
+$('shock').onclick=()=>{const b=herd.all[Math.floor(Math.random()*herd.all.length)];scare(b.x*px,b.y*px)};
+$('reset').onclick=()=>{make();acc=0;draw(1);read()};
+colours();const ro=new ResizeObserver(size);ro.observe(cv);
+const recolour=()=>{colours();if(herd)draw(1)};
+const mo=new MutationObserver(recolour);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',recolour);
+ui();requestAnimationFrame(t=>{last=t;if(!herd)size();for(let i=0;i<150;i++)tick();read();draw(1);loop(t)});
+}
+</script></body></html>
