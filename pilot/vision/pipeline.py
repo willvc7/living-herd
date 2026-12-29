@@ -1,5 +1,6 @@
-"""影像流程試跑：YOLOv9 偵測 → StrongSORT 追蹤 → 與人工標註對答案。設計在 Kaggle GPU 上執行。"""
-import json, sys, time, zipfile, zlib
+"""影像流程試跑：YOLOv9 偵測 → StrongSORT 追蹤 → 與人工標註對答案。設計在 Kaggle GPU 上執行。
+python pipeline.py check|fetch|train|test 暫存資料夾 輸出資料夾 [裝置]   每步都是全新程序，避免與筆記本核心已載入的舊套件混用"""
+import json, os, sys, time, zipfile, zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import http.client, io
@@ -155,3 +156,39 @@ def run(name, file, model, out, device):
         result[k] = dict(evaluate(name, r, last, cam), seconds=round(time.time() - t)) if len(r) else '沒有任何軌跡'
     same = {k: k for k in np.unique(g[:, 1])}; n = onsets_score(g, act, fps, g, same, 0, last, cam=cam); result['起步上限（人工框與身分）'] = summary(*n); result['鏡頭估計失敗格數'] = C.lost
     (out / f'{name}.json').write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf8'); return result
+
+
+def check(tmp, device):
+    """下載影片前，先用假資料走過訓練、偵測與追蹤，及早發現套件問題。"""
+    import scipy, torch, ultralytics
+    print('numpy', np.__version__, 'scipy', scipy.__version__, 'torch', torch.__version__, 'cv2', cv2.__version__, flush=True)
+    rng = np.random.default_rng(0); im = rng.integers(0, 255, (1000, 1000, 3), np.uint8); root = tmp / 'check'
+    for d in ('images', 'labels'): (root / d).mkdir(parents=True, exist_ok=True)
+    for i in range(4): cv2.imwrite(str(root / 'images' / f'{i}.jpg'), im[:320, :320]); (root / 'labels' / f'{i}.txt').write_text('0 .5 .5 .3 .3')
+    (root / 'data.yaml').write_text(f'path: {root.resolve().as_posix()}\ntrain: images\nval: images\nnames: [baboon]\n')
+    ultralytics.YOLO('yolov9s.pt').train(data=str(root / 'data.yaml'), epochs=1, imgsz=320, batch=2, device=device, project=str(root / 'run'), name='x', exist_ok=True, verbose=False)
+    detect(ultralytics.YOLO(str(root / 'run/x/weights/best.pt')), im, device=device)
+    k = strongsort(device)
+    for _ in range(5): r = k.update(np.array([[100, 100, 200, 200, .9, 0], [500, 500, 600, 600, .9, 0]], np.float32), im)
+    assert len(r) == 2, r; print('檢查通過：訓練、偵測、追蹤都能執行')
+
+
+def main(step, tmp, out, device='cuda:0'):
+    tmp, out = Path(tmp).resolve(), Path(out).resolve(); tmp.mkdir(parents=True, exist_ok=True); out.mkdir(parents=True, exist_ok=True); os.chdir(tmp)
+    V = {n: tmp / f'{n}.mp4' for n in TRAIN + TEST}
+    if step == 'check': check(tmp, device)
+    elif step == 'fetch':
+        data.fetch(TRAIN + TEST)
+        for n, f in V.items(): t = time.time(); fetch_video(n, f); print(n, round(f.stat().st_size / 1e6), 'MB', round(time.time() - t), '秒', flush=True)
+    elif step == 'train':
+        from ultralytics import YOLO
+        print(make_dataset({n: V[n] for n in TRAIN}, tmp / 'ds'), flush=True)
+        YOLO('yolov9s.pt').train(data=str(tmp / 'ds/data.yaml'), epochs=30, patience=8, imgsz=TILE, batch=8, device=device, project=str(out / 'yolo'), name='baboon', exist_ok=True)
+    elif step == 'test':
+        from ultralytics import YOLO
+        m = YOLO(str(out / 'yolo/baboon/weights/best.pt'))
+        for n in TEST: print(n, json.dumps(run(n, V[n], m, out / 'result', device), ensure_ascii=False, indent=1), flush=True)
+    else: raise SystemExit(f'沒有這個步驟：{step}')
+
+
+if __name__ == '__main__': main(*sys.argv[1:])
