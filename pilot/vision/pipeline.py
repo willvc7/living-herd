@@ -1,6 +1,6 @@
 """影像流程試跑：YOLOv9 偵測 → StrongSORT 追蹤 → 與人工標註對答案。設計在 Kaggle GPU 上執行。
 python pipeline.py check|fetch|train|test|adapt|test2 暫存資料夾 輸出資料夾 [裝置]   每步都是全新程序，避免與筆記本核心已載入的舊套件混用"""
-import json, os, sys, time, zipfile, zlib
+import json, os, shutil, sys, time, zipfile, zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import http.client, io
@@ -9,7 +9,7 @@ import numpy as np
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
 import data
-from score import iou, onsets_score, summary, tracking, truth
+from score import HIDDEN, iou, onsets_score, summary, tracking, truth
 
 TRAIN, VAL, TEST = ('1-0003', '1-0023', '1-0024', '1-0090', '1-0101', '1-0130'), ('1-0076',), ('1-0043', '1-0071')
 ADAPT = 300        # 測試影片前 300 格（10 秒）只供第二階段補標註；兩個階段都只用第 330 格以後計分
@@ -28,9 +28,9 @@ def fetch_video(name, out, member='video.mp4', workers=12, step=8 << 20):
             k = data.bisect.bisect_right(raw.off, a) - 1; hi = min(b, raw.off[k + 1]); d += data.get(raw.urls[k], (a - raw.off[k], hi - raw.off[k] - 1)); a = hi
         return d
     def part(a):
-        for t in range(6):
+        for t in range(9):                             # 最多約 6 分鐘，足以等過伺服器的限流
             try: return read(a, min(a + step, e))
-            except (OSError, http.client.HTTPException): time.sleep(3 * (t + 1))
+            except (OSError, http.client.HTTPException): time.sleep(min(60, 4 * 2 ** t))
         raise IOError('下載失敗')
     h = i.header_offset; s = h + 30 + sum(data.struct.unpack('<HH', read(h + 26, h + 30))); e = s + i.compress_size
     z = zlib.decompressobj(-15) if i.compress_type == 8 else None; crc = 0; tmp = out.with_suffix('.part'); at = list(range(s, e, step))
@@ -49,19 +49,25 @@ def tiles(w, h):
 
 
 def cut_tiles(root, part, name, file, every, end):
-    """把一段影片第 end 格以前的大畫面切片；框至少六成在切片內才算。沒有狒狒的切片保留三成當背景。"""
-    rng = np.random.default_rng(0); n = 0; g, _, _ = truth(data.OUT / f'{name}.zip'); cap = cv2.VideoCapture(str(file)); f = 0
-    while f < end and cap.grab():
+    """把一段影片第 end 格以前的大畫面切片；框至少六成在切片內才算。沒有狒狒的切片保留三成當背景。
+    看不到的個體（被遮住、出畫面）與切到只剩一小塊的不標註，並塗灰，避免被當成狒狒或背景來學。"""
+    rng = np.random.default_rng(0); n = 0; g, act, _ = truth(data.OUT / f'{name}.zip'); last = min(end - 1, int(g[:, 0].max())); cap = cv2.VideoCapture(str(file)); f = 0
+    while f <= last and cap.grab():
         if f % every == 0:
-            b = g[g[:, 0] == f][:, 2:6]
+            q = g[g[:, 0] == f]; b = q[:, 2:6]; seen = np.array([act.get((f, int(k))) not in HIDDEN for k in q[:, 1]], bool)
             if len(b):
                 im = cap.retrieve()[1]
+                if f == 0: (root / 'scenes').mkdir(exist_ok=True); cv2.imwrite(str(root / 'scenes' / f'{part}_{name}.jpg'), cv2.resize(im, None, fx=.25, fy=.25))
                 for x, y in tiles(im.shape[1], im.shape[0]):
-                    c = np.clip(b - [x, y, x, y], 0, TILE); full = (b[:, 2:] - b[:, :2]).prod(1); a = (c[:, 2:] - c[:, :2]).prod(1); keep = a > .6 * full
+                    c = np.clip(b - [x, y, x, y], 0, TILE); full = (b[:, 2:] - b[:, :2]).prod(1); a = (c[:, 2:] - c[:, :2]).prod(1); keep = seen & (a > .6 * full)
                     if not keep.any() and ((a > 0).any() or rng.random() > .3): continue      # 只露出一點的不當背景
-                    s = f'{name}_{f}_{x}_{y}'; cv2.imwrite(str(root / 'images' / part / f'{s}.jpg'), im[y:y + TILE, x:x + TILE]); n += 1
+                    t0 = im[y:y + TILE, x:x + TILE]; t1 = t0.copy(); box = lambda z: (slice(int(z[1]), int(np.ceil(z[3]))), slice(int(z[0]), int(np.ceil(z[2]))))
+                    for z in c[~keep & (a > 0)]: t1[box(z)] = 114
+                    for z in c[keep]: t1[box(z)] = t0[box(z)]
+                    s = f'{name}_{f}_{x}_{y}'; cv2.imwrite(str(root / 'images' / part / f'{s}.jpg'), t1); n += 1
                     (root / 'labels' / part / f'{s}.txt').write_text('\n'.join('0 ' + ' '.join(f'{q / TILE:.6f}' for q in ((l + p) / 2, (t + o) / 2, p - l, o - t)) for l, t, p, o in c[keep]))
         f += 1
+    assert f > last - 5, f'{name} 只讀到第 {f} 格，應到 {last}；影片可能損壞'
     return f'{part} {name}: {n} 張'
 
 
@@ -117,6 +123,7 @@ def follow(file, boxes, tracker, stride=STRIDE, limit=None, first=0):
             im = cap.retrieve()[1]; t = np.asarray(tracker.update(boxes(f, im).astype(np.float32), im))
             out += [[f, r[4], *r[:4]] for r in t.reshape(-1, t.shape[-1] if t.size else 8)]
         f += 1
+    assert limit is None or f >= limit - 5, f'{file} 只讀到第 {f} 格，應到 {limit}；影片可能損壞'
     return np.array(out, float).reshape(-1, 6)
 
 
@@ -190,11 +197,13 @@ def main(step, tmp, out, device='cuda:0'):
     elif step == 'train':                 # 第一階段：多場景，完全不看測試影片
         from ultralytics import YOLO
         d = make_dataset(tmp / 'ds', [('train', n, V[n], 20, 10 ** 9) for n in TRAIN] + [('val', n, V[n], 60, 10 ** 9) for n in VAL])
+        shutil.copytree(tmp / 'ds/scenes', out / 'result/scenes', dirs_exist_ok=True)      # 供檢查訓練與測試場景是否相似
         YOLO('yolov9s.pt').train(data=str(d), epochs=20, patience=6, imgsz=TILE, batch=8, device=device, project=str(out / 'yolo'), name='general', exist_ok=True)
     elif step == 'test': test(best, 'general')
     elif step == 'adapt':                 # 第二階段：每段測試影片只加開頭 10 秒的標註；輪數事先固定，不用測試段挑選
         from ultralytics import YOLO
         d = make_dataset(tmp / 'ds2', [('train', n, V[n], 10, ADAPT) for n in TEST] + [('val', n, V[n], 120, 10 ** 9) for n in VAL])
+        shutil.copytree(tmp / 'ds2/scenes', out / 'result/scenes', dirs_exist_ok=True)
         YOLO(str(best)).train(data=str(d), epochs=12, patience=0, imgsz=TILE, batch=8, device=device, project=str(out / 'yolo'), name='adapted', exist_ok=True)
     elif step == 'test2': test(tuned, 'adapted')
     else: raise SystemExit(f'沒有這個步驟：{step}')
