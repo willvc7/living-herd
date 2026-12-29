@@ -31,7 +31,7 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;mar
 .note{font-size:14px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px 48px;margin:22px 0 26px}
 .sets h3{font-size:18px;margin:0 0 4px;line-height:1.35}.sets p{font-size:15px;margin:0 0 8px;min-height:3.3em}
-.sets ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.sets ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .sets li{display:grid;grid-template-rows:150px auto}.sets li>span{display:flex;flex-direction:column;justify-content:flex-end;font-size:15px;font-weight:500}
 .sets i{display:block;background:var(--mid);min-height:2px}.sets .real i{background:var(--hot)}.sets em{font-style:normal;border-top:2px solid var(--ink);padding-top:4px}
 </style></head><body>
@@ -45,11 +45,11 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;mar
 <label for="count">狒狒數量 <output id="oCount"></output><input id="count" type="range" min="10" max="120" step="5"></label>
 <div class="row"><button id="pause">暫停</button><button id="fast" aria-pressed="false">4 倍速</button><button id="shock">嚇牠們一跳</button><button id="reset">重新開始</button></div>
 </div></div></section>
-<section class="band"><div class="in"><h2>野外的狒狒會在幾秒內一起起步</h2>
-<p>同伴起步後，5 公尺內的狒狒比條件相近的其他狒狒更常跟著起步。下圖是多出的百分點，橫軸是距離同伴起步的秒數。</p>
-<div class="sets"><div class="real"><h3>野外狒狒</h3><p>10 天的 GPS 紀錄，每天 16～20 隻</p><ol><li><span>1.8<i style="height:54px"></i></span><em>1–5</em></li><li><span>0.3<i style="height:9px"></i></span><em>6–10</em></li><li><span>−0.5<i style="height:0px"></i></span><em>11–15</em></li><li><span>−0.3<i style="height:0px"></i></span><em>16–20</em></li></ol></div><div class=""><h3>模擬：目前的規則</h3><p>影響 5 秒，起步率變 2 倍；本頁的預設值</p><ol><li><span>2.2<i style="height:66px"></i></span><em>1–5</em></li><li><span>−0.1<i style="height:0px"></i></span><em>6–10</em></li><li><span>−0.5<i style="height:0px"></i></span><em>11–15</em></li><li><span>−0.3<i style="height:0px"></i></span><em>16–20</em></li></ol></div><div class=""><h3>模擬：先前的規則</h3><p>影響 10 秒，起步率變 3.5 倍；跟得太久也太強</p><ol><li><span>4.0<i style="height:120px"></i></span><em>1–5</em></li><li><span>3.1<i style="height:93px"></i></span><em>6–10</em></li><li><span>−0.1<i style="height:0px"></i></span><em>11–15</em></li><li><span>0.2<i style="height:6px"></i></span><em>16–20</em></li></ol></div></div>
-<div class="cols"><div><h2>怎麼得到這些規則</h2><p>休息、移動、進食、社交之間的轉換速度與移動速度，來自 17 段狒狒空拍影片的標註。</p><p>跟隨的長度與強度來自野外 GPS：讓模擬的狒狒接受同一套檢驗，從六種設定中選出最接近的一種，再用另外 4 天核對，結果大致相符。</p></div>
-<div><h2>還不能確定的事</h2><p>影響時間是約略值，3 到 8 秒都說得通。10 公尺內較大範圍的同步，目前的規則還無法完整重現。</p><p>進一步比較逐秒變化後，單純同時受驚無法解釋野外資料，但可能仍有一小部分是同時反應。這不能證明牠們在互相模仿。在圈養豬隻的影片中沒有找到同樣的現象，所以還不能說這是動物的通則。</p><p>畫面上的狒狒比野外更密集，因此影響範圍縮為 3 個體長。方向、間距與受驚反應是為了畫面而設定的。</p></div></div>
+<section class="band"><div class="in"><h2>同伴起步的影響，會在十秒內逐漸減弱</h2>
+<p>同伴起步後，5 公尺內的狒狒比遠處的狒狒更常起步。下圖是起步率高出多少，橫軸是距離同伴起步的秒數。</p>
+<div class="sets"><div class="real"><h3>野外狒狒</h3><p>14 天的 GPS 紀錄，每天 16～26 隻</p><ol><li><span>+70%<i style="height:84px"></i></span><em>0–1</em></li><li><span>+36%<i style="height:43px"></i></span><em>2–5</em></li><li><span>+16%<i style="height:19px"></i></span><em>6–10</em></li></ol></div><div class=""><h3>模擬：本頁的規則</h3><p>影響一開始最強，之後逐漸減弱</p><ol><li><span>+56%<i style="height:67px"></i></span><em>0–1</em></li><li><span>+44%<i style="height:53px"></i></span><em>2–5</em></li><li><span>+16%<i style="height:19px"></i></span><em>6–10</em></li></ol></div><div class=""><h3>模擬：只有同時受驚</h3><p>10% 的起步來自附近的驚擾，沒有跟隨</p><ol><li><span>+93%<i style="height:112px"></i></span><em>0–1</em></li><li><span>+17%<i style="height:20px"></i></span><em>2–5</em></li><li><span>+5%<i style="height:6px"></i></span><em>6–10</em></li></ol></div></div>
+<div class="cols"><div><h2>怎麼得到這些規則</h2><p>休息、移動、進食、社交之間的轉換速度與移動速度，來自 17 段狒狒空拍影片的標註。</p><p>跟隨規則來自野外 GPS：同伴剛起步時，附近狒狒的起步率最高變 2 倍，5 秒後增加的部分剩約三分之一。本頁的程式經過同一套檢驗，曲線與野外相近。</p></div>
+<div><h2>還不能確定的事</h2><p>這條規則是看過野外資料後選出的，而且只有一個猴群，還需要用新資料確認。</p><p>單純同時受驚無法解釋野外資料，但可能仍有一小部分是同時反應。這不能證明牠們在互相模仿。在圈養豬隻的影片中也沒有找到同樣的現象。</p><p>畫面上的狒狒比野外更密集，因此影響範圍縮為 3 個體長。方向、間距與受驚反應是為了畫面而設定的。</p></div></div>
 <p class="note">資料：BaboonLand（CC0），肯亞狒狒空拍影片；Movebank 野外狒狒 GPS（CC0，Crofoot 等，doi:10.5441/001/1.kn0816jn）。本頁的動物全是模擬，不是影片重播。</p></div></section>
 <script>
 // 數位狒狒群的規則。狀態轉換來自影片標註（model.py），跟隨來自野外 GPS。每 0.2 秒更新一次，距離單位是體長。
@@ -58,7 +58,8 @@ const REL = [1, 0, 2.06, .49];                       // 各狀態的起步率（
 const OTHER = [[0, 0, .0020, .0042], null, [.0344, 0, 0, .0012], [.0178, 0, .0001, 0]];
 const STOP_TO = [.831, 0, .070, .099];
 const SPEEDS = [.15, .34, .5, .64, .79, .98, 1.2, 1.5, 2.04, 3.55];
-const DT = .2, NEAR = 3, LAST = 5;     // 影響範圍（體長）與持續時間（秒）；持續時間依野外 GPS 調整（wild_fit.py）
+const DT = .2, NEAR = 3;                             // 影響範圍（體長）
+const FADE = 5, LAST = 20;                           // 影響按 exp(-秒/5) 遞減，20 秒後忽略；依野外 GPS（cause_fit.py）
 
 class Herd {
   constructor(n, w, h, scene, follow, rand = Math.random) {
@@ -98,7 +99,7 @@ class Herd {
     b.s = 1; this.head(b); b.on = this.t; b.by = cause;
     this.starts.push({ t: this.t, follow: !!cause });
     if (cause) this.links.push({ from: cause, to: b, t: this.t });
-    // 記下起步當下誰在附近；0.4～5 秒內牠們比較容易跟著動
+    // 記下起步當下誰在附近；之後牠們比較容易跟著動，影響隨時間遞減
     b.audience = new Set(this.all.filter(o => o !== b && Math.hypot(o.x - b.x, o.y - b.y) < NEAR));
   }
   startle(x, y, r = 4) {
@@ -125,13 +126,15 @@ class Herd {
         }
         continue;
       }
-      const seen = leaders.filter(l => l.audience.has(b));
-      idle++; if (seen.length) exposed++;
-      const own = base * REL[b.s], extra = seen.length ? own * this.follow : 0, fear = b.alarm > this.t ? .25 : 0;
+      let lead = null;                                // 附近最近起步的同伴，影響最強
+      for (const l of leaders) if (l.audience.has(b) && (!lead || l.on > lead.on)) lead = l;
+      const pull = lead ? Math.exp((lead.on - this.t) / FADE) : 0;
+      idle++; exposed += pull;
+      const own = base * REL[b.s], extra = own * this.follow * pull, fear = b.alarm > this.t ? .25 : 0;
       const u = this.rand() / DT;
       if (u < own + extra + fear) {
         // 只有落在「多出來的機率」裡的起步，才算由同伴引起
-        go.push([b, u >= own && u < own + extra ? seen[Math.floor(this.rand() * seen.length)] : null]);
+        go.push([b, u >= own && u < own + extra ? lead : null]);
       } else {
         let v = this.rand(), c = 0;
         for (const k of [0, 2, 3]) { const r = OTHER[b.s][k] * DT; if (v >= c && v < c + r) { b.s = k; break; } c += r; }
@@ -196,7 +199,7 @@ function draw(k){
 }
 function read(){const s=herd.starts;$('nMove').textContent=herd.all.filter(b=>b.s===1).length;$('nStart').textContent=s.length;$('nFollow').textContent=s.length?Math.round(s.filter(x=>x.follow).length/s.length*100)+'%':'－'}
 function loop(now){const d=Math.min(.1,(now-last)/1000);last=now;if(run){acc+=d*(fast?4:1);while(acc>=.2){tick();acc-=.2}draw(acc/.2);read()}requestAnimationFrame(loop)}
-function ui(){$('follow').value=st.follow;$('oFollow').textContent=st.follow?`起步率變 ${st.follow+1} 倍`:'不跟隨';$('count').value=st.count;$('oCount').textContent=st.count+' 隻';
+function ui(){$('follow').value=st.follow;$('oFollow').textContent=st.follow?`起步率最高 ${st.follow+1} 倍`:'不跟隨';$('count').value=st.count;$('oCount').textContent=st.count+' 隻';
 [...$('scenes').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===st.scene));$('pause').textContent=run?'暫停':'播放';$('fast').setAttribute('aria-pressed',fast);try{localStorage.setItem('herd-wild',JSON.stringify(st))}catch{}}
 $('scenes').innerHTML=SCENES.map(s=>`<button>${s[0]}</button>`).join('');
 [...$('scenes').children].forEach((b,i)=>b.onclick=()=>{st.scene=i;herd.setScene(SCENES[i][1]);ui()});

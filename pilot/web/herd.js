@@ -4,7 +4,8 @@ const REL = [1, 0, 2.06, .49];                       // 各狀態的起步率（
 const OTHER = [[0, 0, .0020, .0042], null, [.0344, 0, 0, .0012], [.0178, 0, .0001, 0]];
 const STOP_TO = [.831, 0, .070, .099];
 const SPEEDS = [.15, .34, .5, .64, .79, .98, 1.2, 1.5, 2.04, 3.55];
-const DT = .2, NEAR = 3, LAST = 5;     // 影響範圍（體長）與持續時間（秒）；持續時間依野外 GPS 調整（wild_fit.py）
+const DT = .2, NEAR = 3;                             // 影響範圍（體長）
+const FADE = 5, LAST = 20;                           // 影響按 exp(-秒/5) 遞減，20 秒後忽略；依野外 GPS（cause_fit.py）
 
 class Herd {
   constructor(n, w, h, scene, follow, rand = Math.random) {
@@ -44,7 +45,7 @@ class Herd {
     b.s = 1; this.head(b); b.on = this.t; b.by = cause;
     this.starts.push({ t: this.t, follow: !!cause });
     if (cause) this.links.push({ from: cause, to: b, t: this.t });
-    // 記下起步當下誰在附近；0.4～5 秒內牠們比較容易跟著動
+    // 記下起步當下誰在附近；之後牠們比較容易跟著動，影響隨時間遞減
     b.audience = new Set(this.all.filter(o => o !== b && Math.hypot(o.x - b.x, o.y - b.y) < NEAR));
   }
   startle(x, y, r = 4) {
@@ -71,13 +72,15 @@ class Herd {
         }
         continue;
       }
-      const seen = leaders.filter(l => l.audience.has(b));
-      idle++; if (seen.length) exposed++;
-      const own = base * REL[b.s], extra = seen.length ? own * this.follow : 0, fear = b.alarm > this.t ? .25 : 0;
+      let lead = null;                                // 附近最近起步的同伴，影響最強
+      for (const l of leaders) if (l.audience.has(b) && (!lead || l.on > lead.on)) lead = l;
+      const pull = lead ? Math.exp((lead.on - this.t) / FADE) : 0;
+      idle++; exposed += pull;
+      const own = base * REL[b.s], extra = own * this.follow * pull, fear = b.alarm > this.t ? .25 : 0;
       const u = this.rand() / DT;
       if (u < own + extra + fear) {
         // 只有落在「多出來的機率」裡的起步，才算由同伴引起
-        go.push([b, u >= own && u < own + extra ? seen[Math.floor(this.rand() * seen.length)] : null]);
+        go.push([b, u >= own && u < own + extra ? lead : null]);
       } else {
         let v = this.rand(), c = 0;
         for (const k of [0, 2, 3]) { const r = OTHER[b.s][k] * DT; if (v >= c && v < c + r) { b.s = k; break; } c += r; }
