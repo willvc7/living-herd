@@ -1,5 +1,5 @@
 """影像流程試跑：YOLOv9 偵測 → StrongSORT 追蹤 → 與人工標註對答案。設計在 Kaggle GPU 上執行。
-python pipeline.py check|fetch|train|test 暫存資料夾 輸出資料夾 [裝置]   每步都是全新程序，避免與筆記本核心已載入的舊套件混用"""
+python pipeline.py check|fetch|train|test|adapt|test2 暫存資料夾 輸出資料夾 [裝置]   每步都是全新程序，避免與筆記本核心已載入的舊套件混用"""
 import json, os, sys, time, zipfile, zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -11,11 +11,13 @@ sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
 import data
 from score import iou, onsets_score, summary, tracking, truth
 
-TRAIN, TEST = ('1-0024', '1-0130', '1-0076'), ('1-0043', '1-0071')   # 最後一段訓練影片只用來驗證；測試影片一易一難
-TILE, OVER, EVERY, STRIDE = 960, 200, 15, 2          # 切片邊長、重疊；訓練每 15 格取 1 格；推論每 2 格取 1 格
+TRAIN, VAL, TEST = ('1-0003', '1-0023', '1-0024', '1-0090', '1-0101', '1-0130'), ('1-0076',), ('1-0043', '1-0071')
+ADAPT = 300        # 測試影片前 300 格（10 秒）只供第二階段補標註；兩個階段都只用第 330 格以後計分
+START = 330
+TILE, OVER, STRIDE = 960, 200, 2          # 切片邊長、重疊；推論每 2 格取 1 格
 
 
-def fetch_video(name, out, member='video.mp4', workers=6, step=8 << 20):
+def fetch_video(name, out, member='video.mp4', workers=12, step=8 << 20):
     """只下載一段原影片：平行讀取壓縮檔中的對應範圍並即時解壓。"""
     out = Path(out)
     if out.exists(): return out
@@ -46,25 +48,30 @@ def tiles(w, h):
     return [(x, y) for y in g(h) for x in g(w)]
 
 
-def make_dataset(videos, root, every=EVERY):
-    """把大畫面切片；框至少六成在切片內才算。最後一段影片當驗證集。"""
-    root = Path(root); rng = np.random.default_rng(0); count = {}
-    for v, (name, file) in enumerate(videos.items()):
-        part = 'val' if v == len(videos) - 1 else 'train'; g, _, _ = truth(data.OUT / f'{name}.zip')
+def cut_tiles(root, part, name, file, every, end):
+    """把一段影片第 end 格以前的大畫面切片；框至少六成在切片內才算。沒有狒狒的切片保留三成當背景。"""
+    rng = np.random.default_rng(0); n = 0; g, _, _ = truth(data.OUT / f'{name}.zip'); cap = cv2.VideoCapture(str(file)); f = 0
+    while f < end and cap.grab():
+        if f % every == 0:
+            b = g[g[:, 0] == f][:, 2:6]
+            if len(b):
+                im = cap.retrieve()[1]
+                for x, y in tiles(im.shape[1], im.shape[0]):
+                    c = np.clip(b - [x, y, x, y], 0, TILE); full = (b[:, 2:] - b[:, :2]).prod(1); a = (c[:, 2:] - c[:, :2]).prod(1); keep = a > .6 * full
+                    if not keep.any() and ((a > 0).any() or rng.random() > .3): continue      # 只露出一點的不當背景
+                    s = f'{name}_{f}_{x}_{y}'; cv2.imwrite(str(root / 'images' / part / f'{s}.jpg'), im[y:y + TILE, x:x + TILE]); n += 1
+                    (root / 'labels' / part / f'{s}.txt').write_text('\n'.join('0 ' + ' '.join(f'{q / TILE:.6f}' for q in ((l + p) / 2, (t + o) / 2, p - l, o - t)) for l, t, p, o in c[keep]))
+        f += 1
+    return f'{part} {name}: {n} 張'
+
+
+def make_dataset(root, jobs):
+    """jobs: [(train 或 val, 影片名, 檔案, 每幾格取一格, 結束影格)]"""
+    root = Path(root)
+    for part in ('train', 'val'):
         for d in ('images', 'labels'): (root / d / part).mkdir(parents=True, exist_ok=True)
-        cap = cv2.VideoCapture(str(file)); f = 0
-        while cap.grab():
-            if f % every == 0:
-                b = g[g[:, 0] == f][:, 2:6]
-                if len(b):
-                    im = cap.retrieve()[1]
-                    for x, y in tiles(im.shape[1], im.shape[0]):
-                        c = np.clip(b - [x, y, x, y], 0, TILE); full = (b[:, 2:] - b[:, :2]).prod(1); c = c[(c[:, 2:] - c[:, :2]).prod(1) > .6 * full]
-                        if not len(c) and rng.random() > .1: continue
-                        s = f'{name}_{f}_{x}_{y}'; cv2.imwrite(str(root / 'images' / part / f'{s}.jpg'), im[y:y + TILE, x:x + TILE])
-                        (root / 'labels' / part / f'{s}.txt').write_text('\n'.join('0 ' + ' '.join(f'{q / TILE:.6f}' for q in ((a + p) / 2, (r + o) / 2, p - a, o - r)) for a, r, p, o in c)); count[part] = count.get(part, 0) + 1
-            f += 1
-    (root / 'data.yaml').write_text(f'path: {root.resolve().as_posix()}\ntrain: images/train\nval: images/val\nnames: [baboon]\n'); return count
+    with ThreadPoolExecutor(2) as ex: print(*ex.map(lambda j: cut_tiles(root, *j), jobs), sep='\n', flush=True)
+    (root / 'data.yaml').write_text(f'path: {root.resolve().as_posix()}\ntrain: images/train\nval: images/val\nnames: [baboon]\n'); return root / 'data.yaml'
 
 
 def nms(b, s, thr=.5):
@@ -102,11 +109,11 @@ class Camera:
         self.prev = g, mask; self.rows.append([f, *self.M[:2].ravel()])
 
 
-def follow(file, boxes, tracker, stride=STRIDE, limit=None):
+def follow(file, boxes, tracker, stride=STRIDE, limit=None, first=0):
     """逐格追蹤；boxes(影格, 畫面) 回傳偵測框。回傳 [影格 編號 x1 y1 x2 y2]。"""
     cap = cv2.VideoCapture(str(file)); f = 0; out = []
     while cap.grab() and (limit is None or f < limit):
-        if f % stride == 0:
+        if f >= first and f % stride == 0:
             im = cap.retrieve()[1]; t = np.asarray(tracker.update(boxes(f, im).astype(np.float32), im))
             out += [[f, r[4], *r[:4]] for r in t.reshape(-1, t.shape[-1] if t.size else 8)]
         f += 1
@@ -124,9 +131,9 @@ def fill(rows, gap=15):
     return np.array(out)
 
 
-def evaluate(name, rows, last, cam=None):
-    g, act, fps = truth(data.OUT / f'{name}.zip'); g = g[g[:, 0] <= last]; r = fill(rows); r = r[r[:, 0] <= last]; t, same = tracking(g, r)
-    return dict({k: round(float(v), 3) for k, v in t.items()}, onset=summary(*onsets_score(g, act, fps, r, same, 0, last, cam=cam)))
+def evaluate(name, rows, last, cam=None, first=0):
+    g, act, fps = truth(data.OUT / f'{name}.zip'); keep = lambda x: x[(x[:, 0] >= first) & (x[:, 0] <= last)]; g, r = keep(g), keep(fill(rows)); t, same = tracking(g, r)
+    return dict({k: round(float(v), 3) for k, v in t.items()}, onset=summary(*onsets_score(g, act, fps, r, same, first, last, cam=cam)))
 
 
 def strongsort(device):
@@ -136,25 +143,21 @@ def strongsort(device):
     return StrongSort(StrongSortConfig(min_conf=.25, max_age=45), reid=ReIDConfig(device=device))
 
 
-def run(name, file, model, out, device):
-    """跑一段測試影片。人工框＋同一個追蹤器是對照：兩者的差距來自偵測。"""
-    out = Path(out); out.mkdir(parents=True, exist_ok=True); g, act, fps = truth(data.OUT / f'{name}.zip'); last = int(g[:, 0].max()); shown = {STRIDE * (last * k // (4 * STRIDE)) for k in (1, 2, 3)}
-    by = {f: g[g[:, 0] == f][:, 2:6] for f in range(0, last + 1, STRIDE)}
+def run(name, file, model, out, device, first=START):
+    """跑一段測試影片，只計 first 以後的影格。"""
+    out = Path(out); out.mkdir(parents=True, exist_ok=True); g, act, fps = truth(data.OUT / f'{name}.zip'); last = int(g[:, 0].max()); shown = {STRIDE * ((first + (last - first) * k // 4) // STRIDE) for k in (1, 2, 3)}; C = Camera()
     def auto(f, im):
         d = detect(model, im, device=device); C.update(f, im, d)
         if f in shown:
             v = im.copy()
-            for b, c in ((by[f], (0, 200, 0)), (d, (0, 0, 255))):          # 綠＝人工，紅＝自動
+            for b, c in ((g[g[:, 0] == f][:, 2:6], (0, 200, 0)), (d, (0, 0, 255))):          # 綠＝人工，紅＝自動
                 for q in b: cv2.rectangle(v, tuple(map(int, q[:2])), tuple(map(int, q[2:4])), c, 3)
             cv2.imwrite(str(out / f'{name}_{f}.jpg'), cv2.resize(v, None, fx=.4, fy=.4))
         return d
-    human = lambda f, im: np.c_[by[f], np.full(len(by[f]), .9), np.zeros(len(by[f]))]
-    result = {}; C = Camera(); cam = None
-    for k, boxes in (('自動偵測＋追蹤', auto), ('人工框＋追蹤', human)):
-        t = time.time(); r = follow(file, boxes, strongsort(device), limit=last + 1); np.savetxt(out / f'{name}_{"auto" if boxes is auto else "human"}.csv', r, '%.1f', ',', header='frame,id,x1,y1,x2,y2', comments='')
-        if cam is None: cam = np.array(C.rows); np.savetxt(out / f'{name}_camera.csv', cam, '%.6f', ',', header='frame,a,b,tx,c,d,ty', comments='')
-        result[k] = dict(evaluate(name, r, last, cam), seconds=round(time.time() - t)) if len(r) else '沒有任何軌跡'
-    same = {k: k for k in np.unique(g[:, 1])}; n = onsets_score(g, act, fps, g, same, 0, last, cam=cam); result['起步上限（人工框與身分）'] = summary(*n); result['鏡頭估計失敗格數'] = C.lost
+    t = time.time(); r = follow(file, auto, strongsort(device), limit=last + 1, first=first); cam = np.array(C.rows)
+    np.savetxt(out / f'{name}_auto.csv', r, '%.1f', ',', header='frame,id,x1,y1,x2,y2', comments=''); np.savetxt(out / f'{name}_camera.csv', cam, '%.6f', ',', header='frame,a,b,tx,c,d,ty', comments='')
+    result = {'自動偵測＋追蹤': dict(evaluate(name, r, last, cam, first), seconds=round(time.time() - t)) if len(r) else '沒有任何軌跡'}
+    g = g[g[:, 0] >= first]; same = {k: k for k in np.unique(g[:, 1])}; result['起步上限（人工框與身分）'] = summary(*onsets_score(g, act, fps, g, same, first, last, cam=cam)); result['鏡頭估計失敗格數'] = C.lost
     (out / f'{name}.json').write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf8'); return result
 
 
@@ -174,21 +177,28 @@ def check(tmp, device):
 
 
 def main(step, tmp, out, device='cuda:0'):
-    tmp, out = Path(tmp).resolve(), Path(out).resolve(); tmp.mkdir(parents=True, exist_ok=True); out.mkdir(parents=True, exist_ok=True); os.chdir(tmp)
-    V = {n: tmp / f'{n}.mp4' for n in TRAIN + TEST}
+    tmp, out = Path(tmp).resolve(), Path(out).resolve(); tmp.mkdir(parents=True, exist_ok=True); out.mkdir(parents=True, exist_ok=True); os.chdir(tmp); t0 = time.time()
+    V = {n: tmp / f'{n}.mp4' for n in TRAIN + VAL + TEST}; best = out / 'yolo/general/weights/best.pt'; tuned = out / 'yolo/adapted/weights/last.pt'
+    def test(weights, name):
+        from ultralytics import YOLO
+        m = YOLO(str(weights))
+        for n in TEST: print(name, n, json.dumps(run(n, V[n], m, out / 'result' / name, device), ensure_ascii=False, indent=1), flush=True)
     if step == 'check': check(tmp, device)
     elif step == 'fetch':
-        data.fetch(TRAIN + TEST)
+        data.fetch(TRAIN + VAL + TEST)
         for n, f in V.items(): t = time.time(); fetch_video(n, f); print(n, round(f.stat().st_size / 1e6), 'MB', round(time.time() - t), '秒', flush=True)
-    elif step == 'train':
+    elif step == 'train':                 # 第一階段：多場景，完全不看測試影片
         from ultralytics import YOLO
-        print(make_dataset({n: V[n] for n in TRAIN}, tmp / 'ds'), flush=True)
-        YOLO('yolov9s.pt').train(data=str(tmp / 'ds/data.yaml'), epochs=30, patience=8, imgsz=TILE, batch=8, device=device, project=str(out / 'yolo'), name='baboon', exist_ok=True)
-    elif step == 'test':
+        d = make_dataset(tmp / 'ds', [('train', n, V[n], 20, 10 ** 9) for n in TRAIN] + [('val', n, V[n], 60, 10 ** 9) for n in VAL])
+        YOLO('yolov9s.pt').train(data=str(d), epochs=20, patience=6, imgsz=TILE, batch=8, device=device, project=str(out / 'yolo'), name='general', exist_ok=True)
+    elif step == 'test': test(best, 'general')
+    elif step == 'adapt':                 # 第二階段：每段測試影片只加開頭 10 秒的標註；輪數事先固定，不用測試段挑選
         from ultralytics import YOLO
-        m = YOLO(str(out / 'yolo/baboon/weights/best.pt'))
-        for n in TEST: print(n, json.dumps(run(n, V[n], m, out / 'result', device), ensure_ascii=False, indent=1), flush=True)
+        d = make_dataset(tmp / 'ds2', [('train', n, V[n], 10, ADAPT) for n in TEST] + [('val', n, V[n], 120, 10 ** 9) for n in VAL])
+        YOLO(str(best)).train(data=str(d), epochs=12, patience=0, imgsz=TILE, batch=8, device=device, project=str(out / 'yolo'), name='adapted', exist_ok=True)
+    elif step == 'test2': test(tuned, 'adapted')
     else: raise SystemExit(f'沒有這個步驟：{step}')
+    print(f'步驟 {step} 共 {(time.time() - t0) / 60:.1f} 分鐘', flush=True)
 
 
 if __name__ == '__main__': main(*sys.argv[1:])
