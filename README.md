@@ -1,17 +1,15 @@
-# 群體生命引擎 Living Herd
+# 群體生命引擎
 
-![真實狒狒軌跡與傳染圖](docs/preview.png)
+![狒狒群與接力時間軸](docs/preview.png)
 
-先重播一群野外狒狒的真實軌跡，再由從資料估計的規則接手，讓牠們繼續活下去。畫面旁的傳染圖顯示誰起步後、附近誰接著動；每一次起步都會即時變成一個音。
+先重播一群野外狒狒的真實軌跡，再由從資料估計的規則接手，讓牠們繼續活下去。畫面旁的接力時間軸顯示誰先動、附近誰接著動；每一次起步都會即時變成一個音。
 
 **直接看：** 下載後用瀏覽器開啟 `index.html`，不用安裝，也不需要網路。
 
-> **English summary.** An interactive piece that starts from real tracks of wild baboons (human annotations of drone video), then hands the troop over to a stochastic model estimated from data, so it keeps living. A contagion graph shows who moved shortly after whom, and behaviour is turned into live music. The repository also keeps the full experiment log, including negative results: neither the baboon nor the pig YOLOv9 → StrongSORT pipeline passed its criteria, and frozen UAS features reached 51% mean class accuracy on unseen scenes (86% under a leaky random split). Code: MIT. Data shown in the piece: CC0.
-
 ## 可以做什麼
 - 看三段真實影片的軌跡，播完或隨時按下「現在就接手」，由規則延續每隻的位置與行為。
-- 調整跟隨強度與數量，或點地面嚇牠們，觀察起步怎麼擴散。
-- 開啟聲音：每隻有自己的音高，帶動同伴時會連響兩個音。
+- 按「放大跟隨效果」，看比野外強很多的連鎖反應；也可自行調整跟隨強度與數量，或點地面嚇牠們，觀察起步怎麼擴散。
+- 開啟聲音：每隻有自己的音高，各自起步是輕撥，接力是鐘聲；越多隻移動，節奏越密。
 
 ## 哪些是真的，哪些是設定
 | 內容 | 來源 |
