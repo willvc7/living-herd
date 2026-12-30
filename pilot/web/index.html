@@ -16,16 +16,16 @@ p{margin:0 0 14px;max-width:44em}
 .band{padding:clamp(20px,3vw,44px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
 header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;padding-bottom:16px}header p{margin:0;flex:1 1 300px}
 #stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,27vw);background:var(--panel)}
-#field{display:block;width:100%;height:clamp(440px,60vh,640px);touch-action:manipulation;cursor:crosshair}
-#web{padding:16px 20px;display:flex;flex-direction:column;gap:6px}#web h2{font-size:21px;margin:0}#web p{font-size:14px;line-height:1.5;margin:0}#web #last{font-size:17px;font-weight:800;min-height:3em}
+#field{display:block;width:100%;height:clamp(490px,62vh,660px);touch-action:manipulation;cursor:crosshair}
+#web{padding:16px 20px;display:flex;flex-direction:column;gap:6px}#web h2{font-size:21px;margin:0}#web p{font-size:14px;line-height:1.5;margin:0}#web #last{font-size:17px;font-weight:800;height:3em;overflow:hidden}#web #netNote{height:3em}@media(min-width:861px) and (max-width:1200px){#web #netNote{height:4.5em}}#web #topNote{height:1.5em;white-space:nowrap}
 #net{display:block;flex:1 1 200px;width:100%;min-height:200px;height:0;cursor:pointer}
-#top{display:flex;flex-wrap:wrap;gap:6px;min-height:44px}#top button{font-size:14px;padding:0 9px}
+#top{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;height:44px}#top button{font-size:clamp(12px,1.05vw,14px);padding:0;white-space:nowrap}
 #life{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-block:12px;background:var(--ink);color:var(--panel)}
-#life p{margin:0;flex:1 1 260px;font-weight:500}#life button{border-color:var(--panel)}#life button.go,#life button[aria-pressed=true]{background:var(--panel);color:var(--ink)}
+#life p{margin:0;flex:1 1 260px;font-weight:500}#life button{min-width:9.2em}#life button{border-color:var(--panel)}#life button.go{background:var(--panel);color:var(--ink)}
 #line,#life{grid-column:1/-1}#line{height:8px;background:var(--mid)}#line i{display:block;height:100%;width:0;background:var(--hot)}
 @media(max-width:860px){#stage{grid-template-columns:minmax(0,1fr)}#web{order:1}#field{height:clamp(300px,48vh,460px)}#net{flex:none;height:270px}}
 #panel{background:var(--panel)}
-#now{display:flex;flex-wrap:wrap;gap:4px 40px;margin-bottom:14px}#now div{font-size:15px}
+#now{display:flex;flex-wrap:wrap;gap:4px 40px;margin-bottom:14px}#now div{font-size:15px}#now .hot{flex:0 1 19em;min-height:88px}
 #now b{font-size:32px;line-height:1.2;font-weight:800;display:block;font-variant-numeric:tabular-nums}#now .hot b{color:var(--hot)}
 #ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px 32px;align-items:end}
 label{display:block;font-weight:500}label output{float:right;font-variant-numeric:tabular-nums}
@@ -48,7 +48,7 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;mar
 <div id="stage"><canvas id="field" role="img" aria-label="空拍視角的狒狒群"></canvas>
 <section id="web"><h2>接力：誰先動，誰接著動</h2><p id="last"></p><canvas id="net" role="img" aria-label="接力時間軸：越右邊越新。深色號碼先起步，紅色號碼接著動，線把兩者連起來"></canvas><p id="netNote"></p><p id="topNote"></p><div id="top"></div></section>
 <div id="line"><i id="bar"></i></div>
-<div class="band" id="life"><p id="mode" role="status"></p><button id="take" class="go"></button><button id="more" aria-pressed="false">放大跟隨效果</button><button id="sound" aria-pressed="false">開啟聲音</button></div></div>
+<div class="band" id="life"><p id="mode" role="status"></p><button id="take" class="go"></button><button id="more">放大跟隨效果</button><button id="sound">開啟聲音</button></div></div>
 <section class="band" id="panel"><div class="in">
 <div id="now"><div><b id="nMove">0</b>正在移動</div><div><b id="nStart">0</b>最近一分鐘的起步</div><div class="hot"><b id="nFollow">0%</b><span id="lFollow"></span></div></div>
 <div class="cols" style="gap:0 56px"><fieldset><legend>從真實影片開始</legend><div class="row" id="clips"></div></fieldset>
@@ -98,9 +98,10 @@ const fresh=herd.all.filter(b=>b.on===herd.t);for(const b of fresh)relay(b);whil
 if(!quiet){band.tick(herd,fresh,scared);scared=false}if(herd.real&&herd.done)take()}
 // 接力：每次起步是一個節點；被帶動的接在帶頭者後面，排進不重疊的列
 function relay(b){const n={id:b.id,t:b.on,by:null,row:-1,real:!!herd.real};if(b.by){let p=nodes.findLast(m=>m.id===b.by.id);if(!p){p={id:b.by.id,t:b.by.on,by:null,row:-1,real:n.real};nodes.unshift(p)}
-if(p.row<0)seat(p,0);seat(n,p.row+1);n.by=p;say(p,n)}nodes.push(n)}
-function seat(n,want){const R=rows(),busy=r=>nodes.some(m=>m!==n&&m.row===r&&Math.abs(m.t-n.t)<2.2);n.row=[...Array(R).keys()].sort((a,b)=>Math.abs(a-want)-Math.abs(b-want)||b-a).find(r=>!busy(r))??Math.min(want,R-1)}
-const rows=()=>Math.max(3,Math.floor((nc.clientHeight-52)/25));
+if(p.row<0)seat(p,0);n.by=p;seat(n,p.row+1);say(p,n)}nodes.push(n)}
+function seat(n,want){const R=rows(),from=n.by?n.by.t:n.t,hit=r=>nodes.reduce((k,m)=>k+(m!==n&&m!==n.by&&m.row===r&&m.t>from-1.6&&(m.by&&m.by.row!==r?Math.min(m.t,m.by.t):m.t)<n.t+1.6),0)+(n.by&&n.by.row===r&&n.t-from<1.6);
+n.row=[...Array(R).keys()].map(r=>[hit(r),Math.abs(r-want),r]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0][2]}
+const ROW=23,rows=()=>Math.max(3,Math.floor((nc.clientHeight-52)/ROW));
 function say(p,n){$('last').textContent=p?`${p.id} 號先動，${(n.t-p.t).toFixed(1)} 秒後 ${n.id} 號接著動`:'等下一次接力…'}
 function pos(b,k){return Math.abs(b.x-b.px)+Math.abs(b.y-b.py)>3?[b.x,b.y]:[b.px+(b.x-b.px)*k,b.py+(b.y-b.py)*k]}
 function ell(x,y,a,b,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()}
@@ -125,7 +126,7 @@ function baboon(b,i,k){
  if(b.alarm>herd.t){g.strokeStyle=C.ink;g.lineWidth=2;g.beginPath();g.arc(x*px,y*px,px*.8,0,7);g.stroke()}
  if(b.id===pick){g.strokeStyle=C.hot;g.lineWidth=3;g.beginPath();g.arc(x*px,y*px,Math.max(px,15)*1.05,0,7);g.stroke();g.fillStyle=C.ink;g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(b.id+' 號',x*px,y*px+Math.max(px,15)*1.3+14)}
 }
-function badge(q,x,y,id,c,r){q.fillStyle=c;q.beginPath();q.arc(x,y,r,0,7);q.fill();q.fillStyle=C.panel;q.font=`800 ${r*(id>99?.95:1.15)}px "Noto Sans TC",sans-serif`;q.textAlign='center';q.textBaseline='middle';q.fillText(id,x,y+.5);q.textBaseline='alphabetic'}
+function badge(q,x,y,id,c,r,halo){if(halo){q.fillStyle=C.panel;q.beginPath();q.arc(x,y,r+2.5,0,7);q.fill()}q.fillStyle=c;q.beginPath();q.arc(x,y,r,0,7);q.fill();q.fillStyle=C.panel;q.font=`800 ${r*(id>99?.95:1.15)}px "Noto Sans TC",sans-serif`;q.textAlign='center';q.textBaseline='middle';q.fillText(id,x,y+.5);q.textBaseline='alphabetic'}
 function draw(k){
  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
  g.fillStyle=C.soil;for(const[x,y,r]of[[.16,.3,.26],[.7,.74,.34],[.88,.12,.18]]){g.beginPath();g.ellipse(W*x,H*y,W*r,H*r*.62,.3,0,7);g.fill()}
@@ -142,19 +143,19 @@ function draw(k){
  ripple=ripple.filter(r=>herd.t-r.t<1.2&&herd.t>=r.t);ripple.forEach(r=>{g.globalAlpha=1-(herd.t-r.t)/1.2;g.strokeStyle=C.ink;g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,px*4*Math.min(1,.2+(herd.t-r.t)),0,7);g.stroke();g.globalAlpha=1})
 }
 // 接力時間軸：最近 20 秒，越右越新；上面是接力，最下面一排是各自起步
-function web(k=1){const w=nc.clientWidth,h=nc.clientHeight,now=herd.t-.2+k*.2,X=t=>w-16-(now-t)*(w-30)/20,Y=n=>14+Math.min(n.row,rows()-1)*25,out=new Map(),spots=[];n2.clearRect(0,0,w,h);
+function web(k=1){const w=nc.clientWidth,h=nc.clientHeight,now=herd.t-.2+k*.2,X=t=>w-16-(now-t)*(w-30)/20,Y=n=>14+Math.min(n.row,rows()-1)*ROW,out=new Map(),spots=[];n2.clearRect(0,0,w,h);
 n2.font='13px "Noto Sans TC","Microsoft JhengHei",sans-serif';n2.fillStyle=C.ink;n2.textAlign='left';n2.fillText('各自起步',0,h-24);n2.textAlign='right';n2.fillText('現在 →',w,h-24);n2.fillStyle=C.mid;n2.fillRect(0,h-42,w,1.5);
 const near=n=>!pick||n.id===pick||n.by?.id===pick||nodes.some(m=>m.by===n&&m.id===pick);n2.strokeStyle=C.hot;n2.lineCap='round';
-for(const n of nodes)if(n.by){out.set(n.by.id,(out.get(n.by.id)||0)+1);const x=X(n.t),x0=X(n.by.t);if(x<-12)continue;n2.globalAlpha=near(n)&&near(n.by)?1:.2;n2.lineWidth=3;n2.setLineDash(n.real?[5,5]:[]);n2.beginPath();n2.moveTo(x0,Y(n.by));n2.bezierCurveTo((x+x0)/2,Y(n.by),(x+x0)/2,Y(n),x,Y(n));n2.stroke()}
-n2.setLineDash([]);for(const n of nodes){const x=X(n.t);if(x<-12)continue;n2.globalAlpha=near(n)?1:.2;if(n.row<0){n2.fillStyle=n.id===pick?C.hot:C.ink;n2.beginPath();n2.arc(x,h-9,n.id===pick?6:3.5,0,7);n2.fill();spots.push([n.id,[x,h-9]])}else{badge(n2,x,Y(n),n.id,n.by?C.hot:C.ink,11);spots.push([n.id,[x,Y(n)]])}}n2.globalAlpha=1;
+for(const n of nodes)if(n.by){out.set(n.by.id,(out.get(n.by.id)||0)+1);const x=X(n.t),x0=X(n.by.t);if(x<-12)continue;n2.globalAlpha=near(n)&&near(n.by)?1:.2;n2.lineWidth=3;n2.setLineDash(n.real?[5,5]:[]);n2.beginPath();const e=x0+Math.min(22,x-x0),y0=Y(n.by),y=Y(n);n2.moveTo(x0,y0);n2.bezierCurveTo(x0+(e-x0)*.2,y0+(y-y0)*.7,x0+(e-x0)*.4,y,e,y);n2.lineTo(x,y);n2.stroke()}
+n2.setLineDash([]);for(const n of nodes){const x=X(n.t);if(x<-12)continue;n2.globalAlpha=near(n)?1:.2;if(n.row<0){n2.fillStyle=n.id===pick?C.hot:C.ink;n2.beginPath();n2.arc(x,h-9,n.id===pick?6:3.5,0,7);n2.fill();spots.push([n.id,[x,h-9]])}else{badge(n2,x,Y(n),n.id,n.by?C.hot:C.ink,10.5,true);spots.push([n.id,[x,Y(n)]])}}n2.globalAlpha=1;
 nc.spots=spots;const best=[...out].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,3),key=best.join()+pick;if(key!==web.key){web.key=key;const box=$('top'),f=document.activeElement?.dataset?.id;box.replaceChildren(...best.map(([k,n])=>{const b=document.createElement('button');b.textContent=`${k} 號：${n} 次`;b.dataset.id=k;b.setAttribute('aria-pressed',k===pick);b.onclick=()=>choose(k);return b}));if(f)box.querySelector(`[data-id="${f}"]`)?.focus();$('topNote').textContent=best.length?'最近一分鐘最常帶頭，按一下找牠：':'還沒有接力'}}
 function choose(k){pick=pick===k?null:k;draw(1);web()}
 function read(){const s=herd.starts.filter(x=>herd.t-x.t<=60),c=clip();if(herd.real){$('count').value=herd.all.length;$('oCount').textContent=herd.all.length+' 隻'}$('nMove').textContent=herd.all.filter(b=>b.s===1).length;$('nStart').textContent=s.length;$('nFollow').textContent=s.length?Math.round(s.filter(x=>x.follow).length/s.length*100)+'%':'－';
 const m=herd.real?`真實軌跡・影片 ${c.id}・還有 ${Math.ceil((herd.last-herd.n)*.2)} 秒由規則接手`:c?`規則接手中・已經自己活了 ${Math.floor(herd.t-took)} 秒`:'模擬的猴群';if($('mode').dataset.k!==String(!!herd.real)+st.src){$('mode').dataset.k=String(!!herd.real)+st.src;$('mode').setAttribute('aria-live','polite')}else $('mode').setAttribute('aria-live','off');$('mode').textContent=m;$('bar').style.width=(herd.real?herd.n/herd.last*100:100)+'%'}
 function loop(now){const d=Math.min(.1,(now-last)/1000);last=now;if(run&&herd){acc+=d*(fast?4:1);let k=0;while(acc>=.2){tick();acc-=.2;k++}draw(acc/.2);web(acc/.2);if(k)read()}requestAnimationFrame(loop)}
 function ui(){const c=clip(),dark=C.night?'淺':'深';$('follow').value=st.follow;$('oFollow').textContent=st.follow?`起步率最高 ${st.follow+1} 倍`:'不跟隨';const live=herd?.real?herd.all.length:st.count;$('count').value=live;$('oCount').textContent=live+' 隻';$('vol').value=st.vol;$('oVol').textContent=st.vol+'%';
-for(const b of document.querySelectorAll('#clips button,#scenes button'))b.setAttribute('aria-pressed',b.dataset.src===st.src);$('pause').textContent=run?'暫停':'播放';$('fast').setAttribute('aria-pressed',fast);$('sound').setAttribute('aria-pressed',band.on);$('sound').textContent=band.on?'關閉聲音':'開啟聲音';
-$('more').setAttribute('aria-pressed',st.follow===8&&!herd?.real);$('take').textContent=herd?.real?'現在就接手':c?'重播真實影片':'重新開始';$('count').disabled=!!herd?.real;$('follow').disabled=!!herd?.real;
+for(const b of document.querySelectorAll('#clips button,#scenes button'))b.setAttribute('aria-pressed',b.dataset.src===st.src);$('pause').textContent=run?'暫停':'播放';$('fast').setAttribute('aria-pressed',fast);$('sound').textContent=band.on?'關閉聲音':'開啟聲音';
+$('more').textContent=st.follow===8&&!herd?.real?'恢復一般跟隨':'放大跟隨效果';$('take').textContent=herd?.real?'現在就接手':c?'重播真實影片':'重新開始';$('count').disabled=!!herd?.real;$('follow').disabled=!!herd?.real;
 $('lFollow').textContent=herd?.real?'起步前 5 秒內，附近有同伴先動':'由同伴帶動，或接手前附近有同伴先動';if(!c)$('lFollow').textContent='由同伴帶動的起步';
 $('netNote').textContent=(herd?.real?dark+'色先動，紅色接著動。虛線只表示附近同伴 5 秒內先動，可能是巧合。':dark+'色先動，紅色被牠帶動。'+(c?'虛線來自真實影片。':''))+(st.follow===8&&!herd?.real?'目前的跟隨比野外強很多。':'');
 try{localStorage.setItem('herd-engine',JSON.stringify(st))}catch{}}

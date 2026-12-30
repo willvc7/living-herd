@@ -1,4 +1,4 @@
-# 野外群體資料：候選與初步做法（2026-12-29；尚未下載任何軌跡）
+# 野外群體資料：候選與初步做法（2026-12-29；下半部為下載後的檢驗與結果）
 
 ## 選定：Mpala 野外狒狒 GPS（CC0）
 - Crofoot, Kays, Wikelski 2015，doi:10.5441/001/1.kn0816jn；對應論文 Strandburg-Peshkin et al. 2015, Science（doi:10.1126/science.aaa5099）。
