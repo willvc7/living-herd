@@ -143,11 +143,11 @@ def evaluate(name, rows, last, cam=None, first=0):
     return dict({k: round(float(v), 3) for k, v in t.items()}, onset=summary(*onsets_score(g, act, fps, r, same, first, last, cam=cam)))
 
 
-def strongsort(device):
+def strongsort(device, **kw):
     from boxmot.reid.specs import ReIDConfig
     from boxmot.trackers.strongsort.config import StrongSortConfig
     from boxmot.trackers.strongsort.tracker import StrongSort
-    return StrongSort(StrongSortConfig(min_conf=.25, max_age=45), reid=ReIDConfig(device=device))
+    return StrongSort(StrongSortConfig(min_conf=.25, max_age=45, **kw), reid=ReIDConfig(device=device))
 
 
 def run(name, file, model, out, device, first=START):

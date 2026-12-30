@@ -7,7 +7,8 @@
 - 圈養豬隻驗證：`pilot/PIGS.md`
 - 野外狒狒 GPS 驗證：`pilot/WILD.md`
 - 跟隨與同時受驚的區分：`pilot/CAUSE.md`
-- 影像流程試跑（Kaggle 筆記本；兩次都未合格）：`pilot/VISION.md`
+- 狒狒影像流程試跑（Kaggle 筆記本；兩次都未合格）：`pilot/VISION.md`
+- 豬舍影像流程試跑（Kaggle 筆記本；尚未執行）：`pilot/PIGVISION.md`
 
 需要 Python 3.13、numpy、scipy、pandas。資料不放在版本庫；`pilot/` 內執行 `python data.py fetch`（狒狒影片標註）、`python pig.py fetch`（豬隻標註）。GPS 檔用 `fetch_range.py` 下載為 `data/gps/baboons.zip`，再執行 `python gps.py`；網址見 `WILD.md`。
 
