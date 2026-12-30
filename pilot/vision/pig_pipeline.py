@@ -1,5 +1,6 @@
 """豬舍影像流程：YOLOv9 偵測 → StrongSORT 追蹤 → 與 Edinburgh Pig 人工標註對答案。設計在 Kaggle GPU 上執行。
-python pig_pipeline.py check|fetch|train|control|test 暫存資料夾 輸出資料夾 [裝置]"""
+python pig_pipeline.py check|fetch|train|control|test|pen 暫存資料夾 輸出資料夾 [裝置]
+環境變數 FOLD=2：訓練與測試對調，用來驗證看過第一次結果後才寫的封閉欄追蹤（pen_track.py）"""
 import http.client, json, os, sys, tarfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -14,6 +15,7 @@ from pipeline import check, fill, follow, strongsort
 TRAIN = ('2019_11_05_000002', '2019_11_05_000009', '2019_11_11_000016', '2019_11_11_000028', '2019_11_11_000036', '2019_11_15_000033')
 VAL = ('2019_11_22_000010',)
 TEST = ('2019_11_28_000113', '2019_12_02_000005', '2019_12_02_000208', '2019_12_10_000060', '2019_12_10_000078')
+if os.environ.get('FOLD') == '2': TRAIN, TEST = TEST, TRAIN
 FRAMES, FPS, SIZE, EPOCHS = 1800, 6, 1280, 40
 NEXT_PEN = np.array([(440, 0), (1280, 0), (1280, 210)])          # 圍欄上緣外側是隔壁欄，那裡的豬沒有標註
 GO, STILL = .3, .3                                               # 起步：1 秒內移動 ≥ 0.3 體長，之前 1 秒 < 0.3
@@ -145,6 +147,9 @@ def main(step, tmp, out, device='cuda:0'):
         else: find = human
         R = {n: run(n, V(n), find(n), out / 'result' / step, device) for n in TEST}; R['判定'] = verdict(R)
         (out / 'result' / f'{step}.json').write_text(json.dumps(R, ensure_ascii=False, indent=1), encoding='utf8'); print(json.dumps(R['判定'], ensure_ascii=False, indent=1))
+    elif step == 'pen':                   # 同一批偵測框改用封閉欄追蹤
+        import pen_track
+        R = pen_track.rescore(out / 'result/test', TEST); (out / 'result/pen.json').write_text(json.dumps(R, ensure_ascii=False, indent=1), encoding='utf8'); print(json.dumps(R['判定'], ensure_ascii=False, indent=1))
     else: raise SystemExit(f'沒有這個步驟：{step}')
     print(f'步驟 {step} 共 {(time.time() - t0) / 60:.1f} 分鐘', flush=True)
 
