@@ -109,8 +109,8 @@ def fetch(names=()):
         print(f'{name} fps={fps:.3f} 累計下載 {raw.net / 1e6:.1f} MB', flush=True)
 
 
-def load(path, hz=5):
-    """回傳 S[T, N]、P[T, N, 2]（體長）、行為名稱。"""
+def load(path, hz=5, pixels=False):
+    """回傳 S[T, N]、P[T, N, 2]（體長；每格以當時的體型中位數換算）、行為名稱。pixels=True 時 P 為像素，另回傳整段的體長。"""
     with zipfile.ZipFile(path) as z:
         fps = json.loads(z.read('meta.json'))['fps']
         tracks = {}
@@ -134,6 +134,7 @@ def load(path, hz=5):
         S[f, j] = [names.index(a) if (a := acts[k].get(n)) in names else -1 for n in range(len(f))]
     pick = np.round(np.arange(0, F - 1, fps / hz)).astype(int)
     scale = np.nanmedian(np.where(np.isfinite(L), L, np.nan), axis=1)[pick]
+    if pixels: return S[pick], C[pick], names, float(np.nanmedian(scale))
     return S[pick], C[pick] / scale[:, None, None], names
 
 
