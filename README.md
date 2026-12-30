@@ -11,7 +11,7 @@
 - 跟隨與同時受驚的區分：`pilot/CAUSE.md`
 - 狒狒影像流程試跑（Kaggle 筆記本；兩次都未合格）：`pilot/VISION.md`
 - 豬舍影像流程試跑（Kaggle 筆記本；位置可用，長時間身分與起步不合格）：`pilot/PIGVISION.md`
-- UAS 動作辨識單獨測試（Kaggle 筆記本；尚未執行）：`pilot/UAS.md`
+- UAS 動作辨識單獨測試（已執行，不合格：換場景後四類平均 51%，只比看速度高 7 個百分點）：`pilot/UAS.md`
 
 需要 Python 3.13、numpy、scipy、pandas。資料不放在版本庫；`pilot/` 內執行 `python data.py fetch`（狒狒影片標註）、`python pig.py fetch`（豬隻標註）。GPS 檔用 `fetch_range.py` 下載為 `data/gps/baboons.zip`，再執行 `python gps.py`；網址見 `WILD.md`。
 
