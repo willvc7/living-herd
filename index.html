@@ -60,7 +60,7 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;mar
 <div class="row"><button id="pause">暫停</button><button id="fast" aria-pressed="false">4 倍速</button><button id="shock">嚇牠們一跳</button></div>
 </div></div></section>
 <section class="band"><div class="in"><h2>牠們怎麼作曲</h2><p>沒有預錄的旋律。拍子與和弦是固定的底，音符和鼓點的疏密由畫面上正在發生的事決定。左右聲道就是牠在畫面上的位置。</p>
-<ul class="map"><li><b>各自起步是輕撥</b>每隻狒狒有自己固定的音高，大家共用五聲音階。</li><li><b>接力是鐘聲</b>先響帶頭者的音，再響跟上來的那隻，最後高八度回響。</li><li><b>節奏是群體的活力</b>休息時只有心跳般的低音，越多隻移動，鼓點越密、和聲越亮。</li><li><b>細碎聲是日常</b>理毛玩耍是輕輕的高音，進食是短促的沙沙聲。</li></ul></div></section>
+<ul class="map"><li><b>各自起步是輕撥</b>每隻狒狒有自己固定的音高，大家共用五聲音階。</li><li><b>接力是兩聲木琴</b>先響帶頭者的音，再響跟上來的那隻，第二聲較長。</li><li><b>節奏是群體的活力</b>休息時只有心跳般的低音，越多隻移動，鼓點越密、和聲越亮。</li><li><b>細碎聲是日常</b>理毛玩耍是輕輕的高音，進食是短促的沙沙聲。</li></ul></div></section>
 <section class="band" style="background:var(--panel)"><div class="in"><h2>同伴起步的影響，會在十秒內逐漸減弱</h2>
 <p>同伴起步後，5 公尺內的狒狒比遠處的狒狒更常起步。下圖是起步率高出多少，橫軸是距離同伴起步的秒數。</p>
 <div class="sets"><div class="real"><h3>野外狒狒</h3><p>14 天的 GPS 紀錄，每天 16～26 隻</p><ol><li><span>+70%<i style="height:84px"></i></span><em>0–1</em></li><li><span>+36%<i style="height:43px"></i></span><em>2–5</em></li><li><span>+16%<i style="height:19px"></i></span><em>6–10</em></li></ol></div><div class=""><h3>模擬：本頁的規則</h3><p>影響一開始最強，之後逐漸減弱</p><ol><li><span>+56%<i style="height:67px"></i></span><em>0–1</em></li><li><span>+44%<i style="height:53px"></i></span><em>2–5</em></li><li><span>+16%<i style="height:19px"></i></span><em>6–10</em></li></ol></div><div class=""><h3>模擬：只有同時受驚</h3><p>10% 的起步來自附近的驚擾，沒有跟隨</p><ol><li><span>+93%<i style="height:112px"></i></span><em>0–1</em></li><li><span>+17%<i style="height:20px"></i></span><em>2–5</em></li><li><span>+5%<i style="height:6px"></i></span><em>6–10</em></li></ol></div></div>
@@ -225,7 +225,7 @@ const CHORDS = [[73.42, 146.83, 174.61, 220], [58.27, 146.83, 174.61, 233.08], [
 const STEP = .15;                                    // 十六分音符，等於每分鐘 100 拍
 class Composer {
   constructor() { this.on = false; this.vol = .6; }
-  static note(id) { const k = (id * 7) % 15; return 146.83 * 2 ** ((SCALE[k % 5] + 12 * Math.floor(k / 5)) / 12); }   // 每隻固定一個音高
+  static note(id) { const k = (id * 7) % 10; return 146.83 * 2 ** ((SCALE[k % 5] + 12 * Math.floor(k / 5)) / 12); }   // 每隻固定一個音高，都在中低音（147～523 Hz）
   start(ctx) {
     if (!this.ctx) {
       const c = this.ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -247,7 +247,7 @@ class Composer {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .006); g.gain.exponentialRampToValueAtTime(.0006, t + len); this.out(o.connect(g), pan, true); o.start(t); o.stop(t + len + .05);
   }
   hiss(t, pan, gain) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.noise; g.gain.value = gain; this.out(s.connect(g), pan, false); s.start(t); }
-  bell(f, t, pan, gain) { this.tone(f, t, pan, gain, 1.8, 'sine'); this.tone(f * 2, t, pan, gain * .45, 1.1, 'sine'); this.tone(f * 3, t, pan, gain * .2, .5, 'sine'); }
+  wood(f, t, pan, gain, len) { this.tone(f, t, pan, gain, len, 'sine'); this.tone(f / 2, t, pan, gain * .5, len, 'sine'); }   // 溫暖的木琴，沒有高音泛音
   // 每 0.2 秒呼叫一次；fresh 是這一步剛起步的個體
   tick(herd, fresh, scared, live = this.ctx?.state === 'running') {
     if (!this.on || !this.ctx || !live) return;
@@ -265,15 +265,15 @@ class Composer {
       if (s % 4 === 2 && go > .1) this.hiss(t, -.2, .05 + .07 * go);
       if (this.root && (s === 0 || s === 6 || (go > .4 && s === 10) || (go > .7 && s === 14))) this.tone(this.root * (s === 14 ? 2 : 1), t, 0, .2, .5);
     }
-    // 起步對齊拍子；各自起步是輕撥，接力是明亮的鐘聲：先帶頭、再跟隨
+    // 起步對齊拍子；各自起步是輕撥，接力是一前一後兩聲木琴：先帶頭、再跟隨
     let k = Math.max(this.free, Math.ceil((now + .02 - this.zero) / STEP));
     for (const b of [...fresh].sort((a, b) => !!b.by - !!a.by).slice(0, 4)) {
       const t = this.zero + k * STEP; if (t > now + 1) break;
-      if (b.by) { this.bell(Composer.note(b.by.id) * 2, t, pan(b.by), .16); this.bell(Composer.note(b.id) * 2, t + 2 * STEP, pan(b), .24); this.bell(Composer.note(b.id) * 4, t + 3 * STEP, pan(b), .08); k += 2; }
-      else { this.tone(Composer.note(b.id), t, pan(b), .1, .35); k++; }
+      if (b.by) { this.wood(Composer.note(b.by.id), t, pan(b.by), .12, .5); this.wood(Composer.note(b.id), t + 2 * STEP, pan(b), .17, 1.1); k += 2; }
+      else { this.tone(Composer.note(b.id), t, pan(b), .06, .3); k++; }
     }
     this.free = k;
-    if (soc.length && Math.random() < Math.min(.2, soc.length * .015)) { const b = soc[Math.floor(Math.random() * soc.length)]; this.tone(Composer.note(b.id) * 4, this.zero + k * STEP, pan(b), .02, .25, 'sine'); }
+    if (soc.length && Math.random() < Math.min(.2, soc.length * .015)) { const b = soc[Math.floor(Math.random() * soc.length)]; this.tone(Composer.note(b.id) * 2, this.zero + k * STEP, pan(b), .015, .25, 'sine'); }
     if (eat.length && Math.random() < Math.min(.3, eat.length * .05)) { const b = eat[Math.floor(Math.random() * eat.length)]; this.hiss(this.zero + k * STEP, pan(b), .06); }
     if (scared) { this.tone(160, now + .02, 0, .7, 1.2, 'sine', 36); for (let i = 0; i < 8; i++) this.hiss(now + .05 + i * .05, i % 2 ? .6 : -.6, .3 - i * .03); }
   }
