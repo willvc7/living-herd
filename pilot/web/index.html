@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<title>數位狒狒群</title>
+<title>群體生命引擎</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;800&display=swap">
 <style>
@@ -13,7 +13,15 @@ h2{font-size:clamp(23px,3vw,31px);line-height:1.25;margin:0 0 12px;font-weight:8
 p{margin:0 0 14px;max-width:44em}
 .band{padding:clamp(20px,3vw,44px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
 header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;padding-bottom:16px}header p{margin:0;flex:1 1 300px}
-#field{display:block;width:100%;height:clamp(330px,54vh,600px);touch-action:manipulation;cursor:crosshair}
+#stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,27vw);background:var(--panel)}
+#field{display:block;width:100%;height:clamp(340px,60vh,640px);touch-action:manipulation;cursor:crosshair}
+#web{padding:16px 20px;display:flex;flex-direction:column;gap:6px}#web h2{font-size:21px;margin:0}#web p{font-size:14px;line-height:1.5;margin:0}
+#net{display:block;flex:1 1 200px;width:100%;min-height:200px;height:0}
+#top{display:flex;flex-wrap:wrap;gap:6px;min-height:44px}#top button{font-size:14px;padding:0 12px}
+#life{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-block:12px;background:var(--ink);color:var(--panel)}
+#life p{margin:0;flex:1 1 260px;font-weight:500}#life button{border-color:var(--panel)}#life button.go{background:var(--panel);color:var(--ink)}
+#line,#life{grid-column:1/-1}#line{height:8px;background:var(--mid)}#line i{display:block;height:100%;width:0;background:var(--hot)}
+@media(max-width:860px){#stage{grid-template-columns:minmax(0,1fr)}#web{order:1}#field{height:clamp(300px,48vh,460px)}#net{flex:none;height:270px}}
 #panel{background:var(--panel)}
 #now{display:flex;flex-wrap:wrap;gap:4px 40px;margin-bottom:14px}#now div{font-size:15px}
 #now b{font-size:32px;line-height:1.2;font-weight:800;display:block;font-variant-numeric:tabular-nums}#now .hot b{color:var(--hot)}
@@ -26,8 +34,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;margin-bottom:6px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 56px}
-.bar{margin-bottom:16px}.bar div{display:flex;justify-content:space-between;gap:12px;font-weight:500}
-.bar i{display:block;height:20px;background:var(--mid);min-width:2px}.bar.real i{background:var(--hot)}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px 40px;margin:20px 0 0;padding:0;list-style:none}.map b{display:block;font-size:19px;line-height:1.35}
 .note{font-size:14px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px 48px;margin:22px 0 26px}
 .sets h3{font-size:18px;margin:0 0 4px;line-height:1.35}.sets p{font-size:15px;margin:0 0 8px;min-height:3.3em}
@@ -35,43 +42,62 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;mar
 .sets li{display:grid;grid-template-rows:150px auto}.sets li>span{display:flex;flex-direction:column;justify-content:flex-end;font-size:15px;font-weight:500}
 .sets i{display:block;background:var(--mid);min-height:2px}.sets .real i{background:var(--hot)}.sets em{font-style:normal;border-top:2px solid var(--ink);padding-top:4px}
 </style></head><body>
-<header class="band"><h1>數位狒狒群</h1><p>每隻狒狒自己決定何時休息、移動、進食或社交。點一下地面，附近的會受驚；紅線代表誰帶動了誰。</p></header>
-<canvas id="field" role="img" aria-label="空拍視角的虛擬狒狒群"></canvas>
+<header class="band"><h1>群體生命引擎</h1><p>先看一群真實狒狒的影片軌跡，播完後由規則接手，讓牠們繼續活下去。牠們的行為同時譜成音樂。</p></header>
+<div id="stage"><canvas id="field" role="img" aria-label="空拍視角的狒狒群"></canvas>
+<section id="web"><h2>誰之後，誰接著動</h2><p id="netNote"></p><canvas id="net" role="img" aria-label="傳染圖：每個點是一隻狒狒，線連到在牠之後起步的同伴"></canvas><p id="topNote"></p><div id="top"></div></section>
+<div id="line"><i id="bar"></i></div>
+<div class="band" id="life"><p id="mode" role="status"></p><button id="take" class="go"></button><button id="sound" aria-pressed="false">開啟聲音</button></div></div>
 <section class="band" id="panel"><div class="in">
-<div id="now"><div><b id="nMove">0</b>正在移動</div><div class="hot"><b id="nFollow">0%</b>最近一分鐘由同伴帶動的起步</div><div><b id="nStart">0</b>最近一分鐘的起步次數</div></div>
-<fieldset><legend>場景（活躍度取自真實影片）</legend><div class="row" id="scenes"></div></fieldset>
+<div id="now"><div><b id="nMove">0</b>正在移動</div><div><b id="nStart">0</b>最近一分鐘的起步</div><div class="hot"><b id="nFollow">0%</b><span id="lFollow"></span></div></div>
+<div class="cols" style="gap:0 56px"><fieldset><legend>從真實影片開始</legend><div class="row" id="clips"></div></fieldset>
+<fieldset><legend>或直接看模擬的猴群</legend><div class="row" id="scenes"></div></fieldset></div>
 <div id="ctl">
 <label for="follow">跟隨強度 <output id="oFollow"></output><input id="follow" type="range" min="0" max="8" step="0.5"></label>
-<label for="count">狒狒數量 <output id="oCount"></output><input id="count" type="range" min="10" max="120" step="5"></label>
-<div class="row"><button id="pause">暫停</button><button id="fast" aria-pressed="false">4 倍速</button><button id="shock">嚇牠們一跳</button><button id="reset">重新開始</button></div>
+<label for="count">狒狒數量 <output id="oCount"></output><input id="count" type="range" min="10" max="120" step="1"></label>
+<label for="vol">音量 <output id="oVol"></output><input id="vol" type="range" min="0" max="100" step="5"></label>
+<div class="row"><button id="pause">暫停</button><button id="fast" aria-pressed="false">4 倍速</button><button id="shock">嚇牠們一跳</button></div>
 </div></div></section>
-<section class="band"><div class="in"><h2>同伴起步的影響，會在十秒內逐漸減弱</h2>
+<section class="band"><div class="in"><h2>牠們怎麼作曲</h2><p>沒有預錄的旋律，每個聲音都對應畫面上正在發生的事。左右聲道就是牠在畫面上的位置。</p>
+<ul class="map"><li><b>起步是一個音</b>每隻狒狒有自己固定的音高，大家共用五聲音階。</li><li><b>接著動是兩個音</b>先響帶頭者的音，再響跟上來的那隻。</li><li><b>低音是群體的狀態</b>多數在休息時低沉，越多隻移動越明亮。</li><li><b>細碎聲是日常</b>理毛玩耍是輕輕的高音，進食是短促的沙沙聲。</li></ul></div></section>
+<section class="band" style="background:var(--panel)"><div class="in"><h2>同伴起步的影響，會在十秒內逐漸減弱</h2>
 <p>同伴起步後，5 公尺內的狒狒比遠處的狒狒更常起步。下圖是起步率高出多少，橫軸是距離同伴起步的秒數。</p>
 <div class="sets"><div class="real"><h3>野外狒狒</h3><p>14 天的 GPS 紀錄，每天 16～26 隻</p><ol><li><span>+70%<i style="height:84px"></i></span><em>0–1</em></li><li><span>+36%<i style="height:43px"></i></span><em>2–5</em></li><li><span>+16%<i style="height:19px"></i></span><em>6–10</em></li></ol></div><div class=""><h3>模擬：本頁的規則</h3><p>影響一開始最強，之後逐漸減弱</p><ol><li><span>+56%<i style="height:67px"></i></span><em>0–1</em></li><li><span>+44%<i style="height:53px"></i></span><em>2–5</em></li><li><span>+16%<i style="height:19px"></i></span><em>6–10</em></li></ol></div><div class=""><h3>模擬：只有同時受驚</h3><p>10% 的起步來自附近的驚擾，沒有跟隨</p><ol><li><span>+93%<i style="height:112px"></i></span><em>0–1</em></li><li><span>+17%<i style="height:20px"></i></span><em>2–5</em></li><li><span>+5%<i style="height:6px"></i></span><em>6–10</em></li></ol></div></div>
 <div class="cols"><div><h2>怎麼得到這些規則</h2><p>休息、移動、進食、社交之間的轉換速度與移動速度，來自 17 段狒狒空拍影片的標註。</p><p>跟隨規則來自野外 GPS：同伴剛起步時，附近狒狒的起步率最高變 2 倍，5 秒後增加的部分剩約三分之一。本頁的程式經過同一套檢驗，曲線與野外相近。</p></div>
-<div><h2>還不能確定的事</h2><p>這條規則是看過野外資料後選出的，而且只有一個猴群，還需要用新資料確認。</p><p>單純同時受驚無法解釋野外資料，但可能仍有一小部分是同時反應。這不能證明牠們在互相模仿。在圈養豬隻的影片中也沒有找到同樣的現象。</p><p>畫面上的狒狒比野外更密集，因此影響範圍縮為 3 個體長。方向、間距與受驚反應是為了畫面而設定的。</p></div></div>
-<p class="note">資料：BaboonLand（CC0），肯亞狒狒空拍影片；Movebank 野外狒狒 GPS（CC0，Crofoot 等，doi:10.5441/001/1.kn0816jn）。本頁的動物全是模擬，不是影片重播。</p></div></section>
+<div><h2>還不能確定的事</h2><p>真實影片裡的連線，只表示附近有同伴在 5 秒內先起步，不代表牠被帶動。在 17 段影片的統計中，這種情況占 34%，但條件相近、沒起步的狒狒也有 24%，所以許多連線可能是巧合。只有規則接手後的實線，才確定是由同伴引起。兩邊的起步次數也不能直接相比：真實影片只計前後各穩定 1 秒的起步，規則則每次都計。</p><p>這條規則是看過野外資料後選出的，而且只有一個猴群，還需要用新資料確認。</p><p>單純同時受驚無法解釋野外資料，但可能仍有一小部分是同時反應。這不能證明牠們在互相模仿。在圈養豬隻的影片中也沒有找到同樣的現象。</p><p>影響範圍取 3 個體長。真實軌跡是畫面上的位置，沒有校正拍攝角度；朝向由移動方向推算。規則接手後的方向、間距與受驚反應，是為了畫面而設定的。</p></div></div>
+<p class="note">資料：BaboonLand（CC0），肯亞狒狒空拍影片；Movebank 野外狒狒 GPS（CC0，Crofoot 等，doi:10.5441/001/1.kn0816jn）。真實軌跡取自人工標註，不是由程式自動辨識；狒狒外形是繪製的。</p></div></section>
 <script src="herd.js"></script>
+<script src="clips.js"></script>
+<script src="replay.js"></script>
+<script src="sound.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('field'),g=cv.getContext('2d');
 const SCENES=[['打盹',{up:.0055,down:.15}],['閒晃',{up:.025,down:.2}],['陸續出發',{up:.055,down:.065}],['遷徙',{up:.19,down:.021}]];
-const start0={scene:1,follow:1,count:60};
-let st={...start0};try{const s=JSON.parse(localStorage.getItem('herd-wild'));if(s&&SCENES[s.scene]&&s.follow>=0&&s.follow<=8&&s.count>=10&&s.count<=120)st=s}catch{}
-let W=0,H=0,px=20,herd,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,fast=false,last=0,acc=0,ripple=[],tufts=[],C={};
+let st={src:'c0',follow:1,count:60,vol:60};try{const s=JSON.parse(localStorage.getItem('herd-engine'));if(s&&/^(c[0-2]|s[0-3])$/.test(s.src)&&s.follow>=0&&s.follow<=8&&s.count>=10&&s.count<=120&&s.vol>=0&&s.vol<=100)st=s}catch{}
+let W=0,H=0,px=20,ox=0,oy=0,area=480,herd,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,fast=false,last=0,acc=0,ripple=[],tufts=[],C={},edges=[],pick=null,took=0,scared=false,ids=0;
+const nc=$('net'),n2=nc.getContext('2d'),band=new Composer(),clip=()=>st.src[0]==='c'?CLIPS[+st.src[1]]:null;band.vol=st.vol/100;
 const css=n=>{const e=document.createElement('i');e.style.color=`var(${n})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
 function colours(){C={bg:css('--bg'),soil:css('--soil'),ink:css('--ink'),hot:css('--hot')};C.night=matchMedia('(prefers-color-scheme:dark)').matches;const t=document.documentElement.dataset.theme;if(t)C.night=t==='dark';
 C.fur=C.night?['#a08c62','#8f7b54','#b39d70']:['#77663d','#86744a','#695933'];C.crest=C.night?'#c4b083':'#9c8957';C.limb=C.night?'#6d5c40':'#4d4024';C.rump=C.night?'#c08a80':'#a8685c';C.face=C.night?'#3a2e28':'#2b211b';C.shade=C.night?'rgba(0,0,0,.3)':'rgba(70,40,10,.25)'}
-function size(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=r.width*d;cv.height=r.height*d;g.setTransform(d,0,0,d,0,0);W=r.width;H=r.height;px=Math.max(19,Math.sqrt(W*H/480));
-if(!herd)make();else{const ox=herd.w,oy=herd.h;herd.w=W/px;herd.h=H/px;herd.all.forEach(b=>{b.x*=herd.w/ox;b.y*=herd.h/oy;b.px=b.x;b.py=b.y})}
-tufts=Array.from({length:Math.round(W*H/5200)},(_,i)=>{const r=n=>{const x=Math.sin((i+1)*n)*43758.5;return x-Math.floor(x)};return[r(12.9)*W,r(78.2)*H,.5+r(37.7),r(5.3)]});draw(1)}
-function make(){herd=new Herd(st.count,W/px,H/px,SCENES[st.scene][1],st.follow);herd.all.forEach(keep)}
+function fit(){ox=oy=0;if(herd.real){px=Math.min(W/herd.w,H/herd.h);ox=(W-herd.w*px)/2;oy=(H-herd.h*px)/2}else px=Math.sqrt(W*H/area)}
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);if(!r.width)return;cv.width=r.width*d;cv.height=r.height*d;g.setTransform(d,0,0,d,0,0);W=r.width;H=r.height;
+const q=nc.getBoundingClientRect();nc.width=q.width*d;nc.height=q.height*d;n2.setTransform(d,0,0,d,0,0);
+if(!herd)make();else{fit();if(!herd.real){const x0=herd.w,y0=herd.h;herd.w=W/px;herd.h=H/px;herd.all.forEach(b=>{b.x*=herd.w/x0;b.y*=herd.h/y0;keep(b)})}}
+tufts=Array.from({length:Math.round(W*H/5200)},(_,i)=>{const r=n=>{const x=Math.sin((i+1)*n)*43758.5;return x-Math.floor(x)};return[r(12.9)*W,r(78.2)*H,.5+r(37.7),r(5.3)]});draw(1);web()}
+function make(){const c=clip();edges=[];pick=null;ripple=[];took=0;acc=0;
+if(c){herd=new Replay(c);fit()}else{area=Math.min(480,W*H/361);fit();herd=new Herd(st.count,W/px,H/px,SCENES[+st.src[1]][1],st.follow);ids=0;name();for(let i=0;i<150;i++)tick(true)}
+herd.all.forEach(keep)}
+// 規則接手：位置、行為與剛起步的影響都延續
+function take(){if(!herd.real)return;const w=W/px,h=H/px;area=w*h;ids=herd.cast.length;herd=herd.hand(st.follow,w,h,ox/px,oy/px);ox=oy=0;took=herd.t;st.count=Math.max(10,Math.min(120,herd.all.length));herd.all.forEach(keep);ui()}
+function name(){for(const b of herd.all)b.id||=++ids}
 const keep=b=>{b.px=b.x;b.py=b.y;b.pa=b.a};
-function tick(){herd.all.forEach(keep);herd.step()}
+function tick(quiet){const old=new Set(herd.all);herd.all.forEach(keep);herd.step();name();herd.all.forEach(b=>old.has(b)||keep(b));
+const fresh=herd.all.filter(b=>b.on===herd.t);for(const l of herd.links)if(l.t===herd.t)edges.push({a:l.from.id,b:l.to.id,t:l.t,real:!!herd.real});if(edges.length>400)edges.splice(0,edges.length-400);
+if(!quiet){band.tick(herd,fresh,scared);scared=false}if(herd.real&&herd.done)take()}
 function pos(b,k){return Math.abs(b.x-b.px)+Math.abs(b.y-b.py)>3?[b.x,b.y]:[b.px+(b.x-b.px)*k,b.py+(b.y-b.py)*k]}
 function ell(x,y,a,b,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()}
 function baboon(b,i,k){
- const[x,y]=pos(b,k),mv=b.s===1,ph=(herd.t+k*.2)*(4+b.v*4)+i,sw=mv?Math.sin(ph)*.12:0,fur=C.fur[i%3],mane=C.fur[(i+1)%3],s=px*b.size*1.05;
+ const[x,y]=pos(b,k),mv=b.s===1,ph=(herd.t+k*.2)*(4+b.v*4)+i,sw=mv?Math.sin(ph)*.12:0,fur=C.fur[b.id%3],mane=C.fur[(b.id+1)%3],s=Math.max(px,15)*b.size*1.05;
  g.save();g.translate(x*px,y*px);g.scale(s,s);
  g.save();g.translate(.1,.15);g.rotate(b.a);ell(0,0,.5,.22,C.shade);g.restore();
  g.rotate(b.a);g.lineCap='round';g.lineJoin='round';
@@ -89,31 +115,50 @@ function baboon(b,i,k){
  g.fillStyle=C.face;g.beginPath();g.moveTo(.1,-.075);g.lineTo(.31,-.05);g.quadraticCurveTo(.36,0,.31,.05);g.lineTo(.1,.075);g.fill();
  g.restore();
  if(b.alarm>herd.t){g.strokeStyle=C.ink;g.lineWidth=2;g.beginPath();g.arc(x*px,y*px,px*.8,0,7);g.stroke()}
+ if(b.id===pick){g.strokeStyle=C.hot;g.lineWidth=3;g.beginPath();g.arc(x*px,y*px,Math.max(px,15)*1.05,0,7);g.stroke();g.fillStyle=C.ink;g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(b.id+' 號',x*px,y*px-Math.max(px,15)*1.3)}
 }
 function draw(k){
  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
  g.fillStyle=C.soil;for(const[x,y,r]of[[.16,.3,.26],[.7,.74,.34],[.88,.12,.18]]){g.beginPath();g.ellipse(W*x,H*y,W*r,H*r*.62,.3,0,7);g.fill()}
  g.strokeStyle=C.night?'#6b5a55':'#a97c30';g.lineWidth=1.6;g.beginPath();for(const[x,y,s,a]of tufts)for(const q of[-.5,0,.5]){g.moveTo(x,y);g.lineTo(x+(q+a*.3)*9*s,y-8*s)}g.stroke();
- herd.links.forEach(l=>{const a=pos(l.from,k),b=pos(l.to,k);if(Math.hypot(a[0]-b[0],a[1]-b[1])>7)return;g.globalAlpha=Math.max(0,1-(herd.t-l.t)/5);g.strokeStyle=C.hot;g.lineWidth=3;const mx=(a[0]+b[0])/2+(b[1]-a[1])*.2,my=(a[1]+b[1])/2-(b[0]-a[0])*.2;g.beginPath();g.moveTo(a[0]*px,a[1]*px);g.quadraticCurveTo(mx*px,my*px,b[0]*px,b[1]*px);g.stroke();g.fillStyle=C.hot;g.beginPath();g.arc(b[0]*px,b[1]*px,px*.62,0,7);g.globalAlpha*=.35;g.fill();g.globalAlpha=1});
- herd.all.forEach((b,i)=>baboon(b,i,k));
+ g.save();g.translate(ox,oy);
+ herd.links.forEach(l=>{const a=pos(l.from,k),b=pos(l.to,k);if(Math.hypot(a[0]-b[0],a[1]-b[1])>7)return;g.globalAlpha=Math.max(0,1-(herd.t-l.t)/5);g.strokeStyle=C.hot;g.lineWidth=3;g.setLineDash(l.t<=took||herd.real?[3,6]:[]);const mx=(a[0]+b[0])/2+(b[1]-a[1])*.2,my=(a[1]+b[1])/2-(b[0]-a[0])*.2;g.beginPath();g.moveTo(a[0]*px,a[1]*px);g.quadraticCurveTo(mx*px,my*px,b[0]*px,b[1]*px);g.stroke();g.setLineDash([]);g.fillStyle=C.hot;g.beginPath();g.arc(b[0]*px,b[1]*px,px*.62,0,7);g.globalAlpha*=.35;g.fill();g.globalAlpha=1});
+ herd.all.forEach((b,i)=>baboon(b,i,k));g.restore();
  ripple=ripple.filter(r=>herd.t-r.t<1.2&&herd.t>=r.t);ripple.forEach(r=>{g.globalAlpha=1-(herd.t-r.t)/1.2;g.strokeStyle=C.ink;g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,px*4*Math.min(1,.2+(herd.t-r.t)),0,7);g.stroke();g.globalAlpha=1})
 }
-function read(){const s=herd.starts;$('nMove').textContent=herd.all.filter(b=>b.s===1).length;$('nStart').textContent=s.length;$('nFollow').textContent=s.length?Math.round(s.filter(x=>x.follow).length/s.length*100)+'%':'－'}
-function loop(now){const d=Math.min(.1,(now-last)/1000);last=now;if(run){acc+=d*(fast?4:1);while(acc>=.2){tick();acc-=.2}draw(acc/.2);read()}requestAnimationFrame(loop)}
-function ui(){$('follow').value=st.follow;$('oFollow').textContent=st.follow?`起步率最高 ${st.follow+1} 倍`:'不跟隨';$('count').value=st.count;$('oCount').textContent=st.count+' 隻';
-[...$('scenes').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===st.scene));$('pause').textContent=run?'暫停':'播放';$('fast').setAttribute('aria-pressed',fast);try{localStorage.setItem('herd-wild',JSON.stringify(st))}catch{}}
-$('scenes').innerHTML=SCENES.map(s=>`<button>${s[0]}</button>`).join('');
-[...$('scenes').children].forEach((b,i)=>b.onclick=()=>{st.scene=i;herd.setScene(SCENES[i][1]);ui()});
+// 傳染圖：每個點一隻，線由先起步的連到接著動的
+function web(){const w=nc.clientWidth,h=nc.clientHeight,R=Math.min(w,h)/2-14,cx=w/2,cy=h/2;n2.clearRect(0,0,w,h);
+const L=[...new Set([...(herd.cast||herd.all).map(b=>b.id),...edges.flatMap(e=>[e.a,e.b])])].sort((a,b)=>a-b),P=new Map(L.map((k,i)=>{const a=i/L.length*6.2832-1.5708;return[k,[cx+Math.cos(a)*R,cy+Math.sin(a)*R]]})),out=new Map();
+n2.lineCap='round';for(const e of edges){out.set(e.a,(out.get(e.a)||0)+1);const p=P.get(e.a),q=P.get(e.b),me=pick&&(e.a===pick||e.b===pick);n2.globalAlpha=pick?(me?1:.1):Math.max(.22,1-(herd.t-e.t)/40);n2.strokeStyle=C.hot;n2.lineWidth=me?3:1.8;n2.setLineDash(e.real?[2,5]:[]);n2.beginPath();n2.moveTo(...p);n2.quadraticCurveTo(cx+(p[0]+q[0]-2*cx)*.2,cy+(p[1]+q[1]-2*cy)*.2,...q);n2.stroke()}
+n2.setLineDash([]);n2.globalAlpha=1;for(const[k,p]of P){n2.fillStyle=out.has(k)||k===pick?C.hot:C.ink;n2.beginPath();n2.arc(...p,Math.min(11,2+2.4*Math.sqrt(out.get(k)||0)),0,7);n2.fill()}
+nc.spots=[...P];const best=[...out].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,3),key=best.join()+pick;if(key!==web.key){web.key=key;const box=$('top'),f=document.activeElement?.dataset?.id;box.replaceChildren(...best.map(([k,n])=>{const b=document.createElement('button');b.textContent=`${k} 號：${n} 次`;b.dataset.id=k;b.setAttribute('aria-pressed',k===pick);b.onclick=()=>choose(k);return b}));if(f)box.querySelector(`[data-id="${f}"]`)?.focus();$('topNote').textContent=best.length?'最常被接著動，按一下找牠：':'還沒有連線'}}
+function choose(k){pick=pick===k?null:k;draw(1);web()}
+function read(){const s=herd.starts.filter(x=>herd.t-x.t<=60),c=clip();if(herd.real){$('count').value=herd.all.length;$('oCount').textContent=herd.all.length+' 隻'}$('nMove').textContent=herd.all.filter(b=>b.s===1).length;$('nStart').textContent=s.length;$('nFollow').textContent=s.length?Math.round(s.filter(x=>x.follow).length/s.length*100)+'%':'－';
+const m=herd.real?`真實軌跡・影片 ${c.id}・還有 ${Math.ceil((herd.last-herd.n)*.2)} 秒由規則接手`:c?`規則接手中・已經自己活了 ${Math.floor(herd.t-took)} 秒`:'模擬的猴群';if($('mode').dataset.k!==String(!!herd.real)+st.src){$('mode').dataset.k=String(!!herd.real)+st.src;$('mode').setAttribute('aria-live','polite')}else $('mode').setAttribute('aria-live','off');$('mode').textContent=m;$('bar').style.width=(herd.real?herd.n/herd.last*100:100)+'%'}
+function loop(now){const d=Math.min(.1,(now-last)/1000);last=now;if(run&&herd){acc+=d*(fast?4:1);let k=0;while(acc>=.2){tick();acc-=.2;k++}draw(acc/.2);if(k){web();read()}}requestAnimationFrame(loop)}
+function ui(){const c=clip();$('follow').value=st.follow;$('oFollow').textContent=st.follow?`起步率最高 ${st.follow+1} 倍`:'不跟隨';const live=herd?.real?herd.all.length:st.count;$('count').value=live;$('oCount').textContent=live+' 隻';$('vol').value=st.vol;$('oVol').textContent=st.vol+'%';
+for(const b of document.querySelectorAll('#clips button,#scenes button'))b.setAttribute('aria-pressed',b.dataset.src===st.src);$('pause').textContent=run?'暫停':'播放';$('fast').setAttribute('aria-pressed',fast);$('sound').setAttribute('aria-pressed',band.on);$('sound').textContent=band.on?'關閉聲音':'開啟聲音';
+$('take').textContent=herd?.real?'現在就接手':c?'重播真實影片':'重新開始';$('count').disabled=!!herd?.real;$('follow').disabled=!!herd?.real;
+$('lFollow').textContent=herd?.real?'起步前 5 秒內，附近有同伴先動':'由同伴帶動，或接手前附近有同伴先動';if(!c)$('lFollow').textContent='由同伴帶動的起步';
+$('netNote').textContent=herd?.real?'虛線：附近同伴在 5 秒內先起步，可能只是巧合。':c?'虛線來自真實影片；實線是規則中確實被帶動的起步。':'每個點是一隻狒狒，線連到被牠帶動的同伴。';
+try{localStorage.setItem('herd-engine',JSON.stringify(st))}catch{}}
+$('clips').innerHTML=CLIPS.map((c,i)=>`<button data-src="c${i}">${c.title}</button>`).join('');$('scenes').innerHTML=SCENES.map((s,i)=>`<button data-src="s${i}">${s[0]}</button>`).join('');
+function show(){draw(1);web();read();ui()}
+for(const b of document.querySelectorAll('#clips button,#scenes button'))b.onclick=()=>{st.src=b.dataset.src;make();show()};
 $('follow').oninput=e=>{st.follow=+e.target.value;herd.follow=st.follow;ui()};
-$('count').oninput=e=>{st.count=+e.target.value;herd.resize(st.count);herd.all.forEach(b=>b.px===undefined&&keep(b));if(!run)draw(1);ui()};
-$('pause').onclick=()=>{run=!run;ui()};$('fast').onclick=()=>{fast=!fast;ui()};
-function scare(x,y){herd.startle(x/px,y/px);ripple.push({x,y,t:herd.t});if(!run){run=true;ui()}}
+$('count').oninput=e=>{st.count=+e.target.value;herd.resize(st.count);name();herd.all.forEach(b=>b.px===undefined&&keep(b));if(!run){draw(1);web()}ui()};
+$('vol').oninput=e=>{st.vol=+e.target.value;band.volume(st.vol/100);ui()};
+$('sound').onclick=()=>{band.on?band.stop():band.start();if(band.on&&!run){run=true}ui()};
+$('pause').onclick=()=>{run=!run;if(band.ctx&&band.on)run?band.ctx.resume():band.ctx.suspend();ui()};$('fast').onclick=()=>{fast=!fast;ui()};
+$('take').onclick=()=>{if(herd.real)take();else make();show()};
+function scare(x,y){take();herd.startle(x/px,y/px);scared=true;ripple.push({x,y,t:herd.t});if(!run){run=true;if(band.on)band.ctx.resume()}ui()}
 cv.onclick=e=>{const r=cv.getBoundingClientRect();scare(e.clientX-r.left,e.clientY-r.top)};
-$('shock').onclick=()=>{const b=herd.all[Math.floor(Math.random()*herd.all.length)];scare(b.x*px,b.y*px)};
-$('reset').onclick=()=>{make();acc=0;draw(1);read()};
-colours();const ro=new ResizeObserver(size);ro.observe(cv);
-const recolour=()=>{colours();if(herd)draw(1)};
+$('shock').onclick=()=>{take();const b=herd.all[Math.floor(Math.random()*herd.all.length)];scare(b.x*px,b.y*px)};
+nc.onclick=e=>{const r=nc.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,b=nc.spots.map(([k,p])=>[k,Math.hypot(p[0]-x,p[1]-y)]).sort((a,b)=>a[1]-b[1])[0];if(b&&b[1]<24)choose(b[0])};
+document.addEventListener('visibilitychange',()=>{if(band.ctx&&band.on)document.hidden||!run?band.ctx.suspend():band.ctx.resume()});
+colours();const ro=new ResizeObserver(size);ro.observe(cv);ro.observe(nc);
+const recolour=()=>{colours();if(herd){draw(1);web()}};
 const mo=new MutationObserver(recolour);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',recolour);
-ui();requestAnimationFrame(t=>{last=t;if(!herd)size();for(let i=0;i<150;i++)tick();read();draw(1);loop(t)});
+ui();requestAnimationFrame(t=>{last=t;if(!herd)size();show();loop(t)});
 }
 </script></body></html>
