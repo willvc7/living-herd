@@ -4,11 +4,11 @@ from pathlib import Path
 H = Path(__file__).parent; R = H.parent
 
 
-def build(out, intro, files, script, steps, pack, env=''):
+def build(out, intro, files, script, steps, pack, env='', pip='ultralytics==8.4.265 boxmot==26.0.0'):
     cells = []
     def add(kind, text): cells.append(dict(cell_type=kind, metadata={}, source=text.splitlines(True), **({} if kind == 'markdown' else dict(outputs=[], execution_count=None)), id=f'c{len(cells)}'))
     add('markdown', intro)
-    add('code', "!pip install -q ultralytics==8.4.265 boxmot==26.0.0\n!nvidia-smi -L\nimport os; os.makedirs('/kaggle/tmp/code', exist_ok=True)")
+    add('code', f"!pip install -q {pip}\n!nvidia-smi -L\nimport os; os.makedirs('/kaggle/tmp/code', exist_ok=True)")
     for f in files: add('code', f'%%writefile /kaggle/tmp/code/{f.name}\n' + f.read_text(encoding='utf8'))
     add('code', """# 每一步都用全新程序執行；失敗就停在該步，不會繼續花額度
 import subprocess, sys
@@ -38,3 +38,6 @@ build('pig_kaggle.ipynb', f'# 豬舍影像流程試跑\nYOLOv9 偵測 → Strong
 build('pig2_kaggle.ipynb', f'# 豬舍影像流程：對調驗證\n用 11/28–12/10 訓練，測試 11/5–11/15。偵測後分別用 StrongSORT 與封閉欄追蹤（固定 8 隻）對答案；主要看後者。\n\n{HOW}會在 Kaggle 上下載 12 段影片（約 3.1 GB，來源愛丁堡大學 https://homepages.inf.ed.ac.uk/rbf/PIGDATA/ ）。',
       PIG, 'pig_pipeline.py', ("step('fetch')", "step('train')", "step('test')", "step('pen')     # 主要結果"),
       'zip -qr result_pig2.zip result yolo/*/results.csv yolo/pig/weights/best.pt; ls -lh result_pig2.zip', env="'FOLD': '2', ")
+build('uas_kaggle.ipynb', f'# UAS 動作辨識單獨測試\n用 BaboonLand 人工框裁出的個體短片，測試凍結的 UAS（Video Swin-B）加一層分類器能不能認出休息、移動、進食、社交。\n\n{HOW}會在 Kaggle 上讀取約 16.8 GB 個體短片（來源 Hugging Face `imageomics/BaboonLand`，CC0）與 UAS 官方權重（Apache-2.0）。',
+      (R / 'data.py', R / 'herd.py', H / 'score.py', H / 'uas.py'), 'uas.py', ("step('features')", "step('score')"),
+      'zip -qr result_uas.zip result; ls -lh result_uas.zip', pip='av')
