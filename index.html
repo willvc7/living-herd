@@ -2,19 +2,21 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>群體生命引擎</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;800&display=swap">
+<meta name="description" content="先看一群真實狒狒的影片軌跡，再由規則接手，讓牠們繼續活下去，並把行為即時譜成音樂。">
+<meta property="og:type" content="website"><meta property="og:title" content="群體生命引擎"><meta property="og:description" content="先看一群真實狒狒的影片軌跡，再由規則接手，讓牠們繼續活下去，並把行為即時譜成音樂。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e3bd6b'/%3E%3Cpath d='M9 22 16 9l8 11' fill='none' stroke='%23b3261e' stroke-width='2.5'/%3E%3Cg fill='%232a1a10'%3E%3Ccircle cx='9' cy='22' r='4'/%3E%3Ccircle cx='16' cy='9' r='4'/%3E%3Ccircle cx='24' cy='20' r='4'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e3bd6b,#2c2433);--ink:light-dark(#2a1a10,#f6e6c8);--soil:light-dark(#d2a552,#382d3d);--panel:light-dark(#fbf0d6,#1f1926);--hot:light-dark(#b3261e,#ff8a70);--mid:light-dark(#8a6430,#a98f86)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
 h1{font-size:clamp(32px,5vw,48px);line-height:1.1;margin:0;font-weight:800}
 h2{font-size:clamp(23px,3vw,31px);line-height:1.25;margin:0 0 12px;font-weight:800}
 p{margin:0 0 14px;max-width:44em}
 .band{padding:clamp(20px,3vw,44px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
 header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;padding-bottom:16px}header p{margin:0;flex:1 1 300px}
 #stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,27vw);background:var(--panel)}
-#field{display:block;width:100%;height:clamp(340px,60vh,640px);touch-action:manipulation;cursor:crosshair}
+#field{display:block;width:100%;height:clamp(440px,60vh,640px);touch-action:manipulation;cursor:crosshair}
 #web{padding:16px 20px;display:flex;flex-direction:column;gap:6px}#web h2{font-size:21px;margin:0}#web p{font-size:14px;line-height:1.5;margin:0}
 #net{display:block;flex:1 1 200px;width:100%;min-height:200px;height:0}
 #top{display:flex;flex-wrap:wrap;gap:6px;min-height:44px}#top button{font-size:14px;padding:0 12px}
@@ -35,7 +37,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;margin-bottom:6px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 56px}
 .map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px 40px;margin:20px 0 0;padding:0;list-style:none}.map b{display:block;font-size:19px;line-height:1.35}
-.note{font-size:14px}
+.note{font-size:14px}a{color:inherit}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px 48px;margin:22px 0 26px}
 .sets h3{font-size:18px;margin:0 0 4px;line-height:1.35}.sets p{font-size:15px;margin:0 0 8px;min-height:3.3em}
 .sets ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
@@ -64,7 +66,8 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:500;padding:0;mar
 <div class="sets"><div class="real"><h3>野外狒狒</h3><p>14 天的 GPS 紀錄，每天 16～26 隻</p><ol><li><span>+70%<i style="height:84px"></i></span><em>0–1</em></li><li><span>+36%<i style="height:43px"></i></span><em>2–5</em></li><li><span>+16%<i style="height:19px"></i></span><em>6–10</em></li></ol></div><div class=""><h3>模擬：本頁的規則</h3><p>影響一開始最強，之後逐漸減弱</p><ol><li><span>+56%<i style="height:67px"></i></span><em>0–1</em></li><li><span>+44%<i style="height:53px"></i></span><em>2–5</em></li><li><span>+16%<i style="height:19px"></i></span><em>6–10</em></li></ol></div><div class=""><h3>模擬：只有同時受驚</h3><p>10% 的起步來自附近的驚擾，沒有跟隨</p><ol><li><span>+93%<i style="height:112px"></i></span><em>0–1</em></li><li><span>+17%<i style="height:20px"></i></span><em>2–5</em></li><li><span>+5%<i style="height:6px"></i></span><em>6–10</em></li></ol></div></div>
 <div class="cols"><div><h2>怎麼得到這些規則</h2><p>休息、移動、進食、社交之間的轉換速度與移動速度，來自 17 段狒狒空拍影片的標註。</p><p>跟隨規則來自野外 GPS：同伴剛起步時，附近狒狒的起步率最高變 2 倍，5 秒後增加的部分剩約三分之一。本頁的程式經過同一套檢驗，曲線與野外相近。</p></div>
 <div><h2>還不能確定的事</h2><p>真實影片裡的連線，只表示附近有同伴在 5 秒內先起步，不代表牠被帶動。在 17 段影片的統計中，這種情況占 34%，但條件相近、沒起步的狒狒也有 24%，所以許多連線可能是巧合。只有規則接手後的實線，才確定是由同伴引起。兩邊的起步次數也不能直接相比：真實影片只計前後各穩定 1 秒的起步，規則則每次都計。</p><p>這條規則是看過野外資料後選出的，而且只有一個猴群，還需要用新資料確認。</p><p>單純同時受驚無法解釋野外資料，但可能仍有一小部分是同時反應。這不能證明牠們在互相模仿。在圈養豬隻的影片中也沒有找到同樣的現象。</p><p>影響範圍取 3 個體長。真實軌跡是畫面上的位置，沒有校正拍攝角度；朝向由移動方向推算。規則接手後的方向、間距與受驚反應，是為了畫面而設定的。</p></div></div>
-<p class="note">資料：BaboonLand（CC0），肯亞狒狒空拍影片；Movebank 野外狒狒 GPS（CC0，Crofoot 等，doi:10.5441/001/1.kn0816jn）。真實軌跡取自人工標註，不是由程式自動辨識；狒狒外形是繪製的。</p></div></section>
+<p class="note" lang="en">Real wild-baboon tracks from drone video play first; then rules estimated from data take over and keep the troop alive, while its behaviour becomes live music.</p>
+<p class="note">資料：<a href="https://doi.org/10.57967/hf/7470">BaboonLand</a>（CC0，Duporge 等），肯亞狒狒空拍影片；<a href="https://doi.org/10.5441/001/1.kn0816jn">Movebank 野外狒狒 GPS</a>（CC0，Crofoot、Kays、Wikelski）。真實軌跡取自人工標註，不是由程式自動辨識；狒狒外形是繪製的。</p></div></section>
 <script>
 // 數位狒狒群的規則。狀態轉換來自影片標註（model.py），跟隨來自野外 GPS。每 0.2 秒更新一次，距離單位是體長。
 const STATES = ['休息', '移動', '進食', '社交'];
@@ -274,7 +277,7 @@ const q=nc.getBoundingClientRect();nc.width=q.width*d;nc.height=q.height*d;n2.se
 if(!herd)make();else{fit();if(!herd.real){const x0=herd.w,y0=herd.h;herd.w=W/px;herd.h=H/px;herd.all.forEach(b=>{b.x*=herd.w/x0;b.y*=herd.h/y0;keep(b)})}}
 tufts=Array.from({length:Math.round(W*H/5200)},(_,i)=>{const r=n=>{const x=Math.sin((i+1)*n)*43758.5;return x-Math.floor(x)};return[r(12.9)*W,r(78.2)*H,.5+r(37.7),r(5.3)]});draw(1);web()}
 function make(){const c=clip();edges=[];pick=null;ripple=[];took=0;acc=0;
-if(c){herd=new Replay(c);fit()}else{area=Math.min(480,W*H/361);fit();herd=new Herd(st.count,W/px,H/px,SCENES[+st.src[1]][1],st.follow);ids=0;name();for(let i=0;i<150;i++)tick(true)}
+if(c){herd=new Replay(c);fit()}else{area=Math.min(480,W*H/361);ox=oy=0;px=Math.sqrt(W*H/area);herd=new Herd(st.count,W/px,H/px,SCENES[+st.src[1]][1],st.follow);ids=0;name();for(let i=0;i<150;i++)tick(true)}
 herd.all.forEach(keep)}
 // 規則接手：位置、行為與剛起步的影響都延續
 function take(){if(!herd.real)return;const w=W/px,h=H/px;area=w*h;ids=herd.cast.length;herd=herd.hand(st.follow,w,h,ox/px,oy/px);ox=oy=0;took=herd.t;st.count=Math.max(10,Math.min(120,herd.all.length));herd.all.forEach(keep);ui()}
